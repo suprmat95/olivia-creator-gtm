@@ -95,7 +95,7 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 - `gtm/enrich/bio_crawler.py`: Linktree o sito del link in bio, anche per trovare l'email
 - `gtm/cli.py`: `prefilter`, `enrich` (ora sui `prefiltered`, solo post + link in bio; `--handles` resta per i controlli a mano), `agency`, `roster`
 - `config/filters.yaml`, `config/agency.yaml`, `config/llm.yaml`, `config/prompts/domain_v1.md`
-- dipendenze: `httpx`, `selectolax`, `langdetect`, `anthropic`
+- dipendenze: `httpx`, `selectolax`, `langdetect`, `openai` (inizialmente `anthropic`, sostituito su richiesta di Matteo)
 - minimizzazione degli esclusi: restano solo handle, motivo, evidenza e data; i loro post si cancellano
 
 **Test richiesti.**

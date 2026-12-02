@@ -23,19 +23,19 @@ HOMEPAGES = {
 
 
 class FakeLLM:
-    """Al posto di anthropic.Anthropic: risponde da `verdicts` (dominio → (agenzia?, citazione))."""
+    """Al posto di openai.OpenAI: risponde da `verdicts` (dominio → (agenzia?, citazione))."""
 
     def __init__(self, verdicts):
         self.verdicts, self.calls = verdicts, []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
+        self.responses = SimpleNamespace(parse=self.parse)
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
-        domain = kwargs["messages"][0]["content"].split("\n")[0].removeprefix("Dominio: ")
+        domain = kwargs["input"].split("\n")[0].removeprefix("Dominio: ")
         is_agency, quote = self.verdicts[domain]
         return SimpleNamespace(
-            parsed_output=domains.DomainVerdict(is_agency=is_agency, quote=quote),
-            stop_reason="end_turn",
+            output_parsed=domains.DomainVerdict(is_agency=is_agency, quote=quote),
+            status="completed",
             model=kwargs["model"],
             usage=SimpleNamespace(input_tokens=2000, output_tokens=100),
         )
@@ -113,9 +113,11 @@ def test_email_on_agency_domain_is_classified_once(conn, tmp_path):
     assert status(conn, "carla") == ("excluded", "represented", "email_domain")
     assert status(conn, "dora") == ("excluded", "represented", "email_domain")
     assert len(llm.calls) == 1  # il secondo creator usa la cache di `domains`
-    assert out.llm_cost_usd == pytest.approx((2000 * 4 + 100 * 20) / 1e6)
+    assert out.llm_cost_usd == pytest.approx((2000 * 0.10 + 100 * 0.50) / 1e6)  # gpt-6-luna
     stored = conn.execute("SELECT is_agency, classified_by FROM domains").fetchone()
-    assert tuple(stored) == (1, "llm:claude-opus-5-5@domain_v1")
+    assert tuple(stored) == (1, "llm:gpt-6-luna@domain_v1")
+    [call] = llm.calls
+    assert call["text_format"] is domains.DomainVerdict and call["reasoning"] == {"effort": "low"}
 
 
 def test_management_link_to_agency_domain(conn, tmp_path):
@@ -226,3 +228,17 @@ def test_dry_run_calls_nothing_and_writes_nothing(conn, tmp_path):
     assert status(conn, "carla") == ("enriched", None, None)
     assert "domini da classificare con l'LLM: 1" in out.plan
     assert any(line.startswith("account menzionati in bio da controllare: 1") for line in out.plan)
+
+
+def test_missing_llm_key_leaves_domain_undecided(conn, tmp_path, monkeypatch):
+    from openai import OpenAIError
+
+    def no_key():
+        raise OpenAIError("The api_key client option must be set")
+
+    monkeypatch.setattr(domains, "default_llm", no_key)
+    enriched(conn, "carla", bio="collab: talent@agenziastelle.it")
+    out = check.check(conn, CFG, run_id=None, http=http_client(), llm=None,
+                      client=FakeClient([]), raw_dir=tmp_path)  # fmt: skip
+    assert status(conn, "carla")[0] == "agency_checked"  # nessuna esclusione senza verifica
+    assert any("LLM non disponibile" in e for e in out.errors)

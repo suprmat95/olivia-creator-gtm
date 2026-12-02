@@ -21,7 +21,7 @@ def _offline(monkeypatch):
     monkeypatch.setattr(domains, "default_llm", _forbidden)
     monkeypatch.setattr(web, "client", _offline_http)
     monkeypatch.delenv("APIFY_TOKEN", raising=False)
-    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
 
 @pytest.fixture

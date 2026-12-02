@@ -13,6 +13,8 @@ import json
 import sqlite3
 from collections import Counter
 
+from openai import OpenAIError
+
 from gtm import apify, db, web
 from gtm.agency import bio_rules, domains, linkinbio, roster
 from gtm.config import Config
@@ -156,7 +158,14 @@ def check(
         if dry_run:
             to_classify.add(dom)
             return None, None
-        llm = llm or domains.default_llm()
+        if llm is None:
+            try:
+                llm = domains.default_llm()
+            except OpenAIError as e:  # es. OPENAI_API_KEY mancante: il dominio resta da decidere
+                out.errors.append(
+                    f"{dom}: LLM non disponibile ({type(e).__name__}), non classificato"
+                )
+                return None, None
         is_agency, cost, error = domains.classify(conn, dom, cfg=cfg, http=http, llm=llm)
         out.llm_cost_usd += cost
         if error:

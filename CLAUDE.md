@@ -24,7 +24,7 @@ La spec completa è in `docs/spec.md`, il piano in `docs/milestones.md`. **Leggi
 10. **Nessuna dipendenza dal backend di Olivia.** Questo repo non importa codice né accede al DB di produzione; le conversioni entrano come import di file/API in sola lettura (milestone M7).
 
 ## Stack
-Python 3.12 · `uv` · `typer` (CLI) · SQLite (`sqlite3` stdlib, niente ORM) · `apify-client` · `httpx` + `selectolax` (crawler link in bio) · `anthropic` (classificazione e bozze) · `pydantic` (validazione output LLM e config) · `gspread` (Sheet) · `pyyaml` · `langdetect` · `pytest` · `ruff`.
+Python 3.12 · `uv` · `typer` (CLI) · SQLite (`sqlite3` stdlib, niente ORM) · `apify-client` · `httpx` + `selectolax` (crawler link in bio) · `openai` (classificazione e bozze; modelli in `config/llm.yaml`) · `pydantic` (validazione output LLM e config) · `gspread` (Sheet) · `pyyaml` · `langdetect` · `pytest` · `ruff`.
 
 Nuove dipendenze solo se necessarie: motivale nel messaggio di commit.
 

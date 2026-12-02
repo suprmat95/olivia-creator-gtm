@@ -9,6 +9,7 @@ import sqlite3
 import unicodedata
 
 import httpx
+from openai import OpenAI, OpenAIError
 from pydantic import BaseModel
 
 from gtm import web
@@ -24,9 +25,7 @@ class DomainVerdict(BaseModel):
 
 
 def default_llm():
-    import anthropic  # importato qui: chi non classifica domini non ne ha bisogno
-
-    return anthropic.Anthropic()
+    return OpenAI()  # legge OPENAI_API_KEY; senza chiave solleva OpenAIError
 
 
 def normalize(text: str) -> str:
@@ -54,26 +53,24 @@ def classify(
         return None, 0.0, f"{domain}: homepage senza testo leggibile"
 
     task = cfg.llm.domain
-    response = llm.beta.messages.parse(
-        model=task.model,
-        max_tokens=task.max_tokens,
-        system=task.prompt_text(),
-        messages=[
-            {"role": "user", "content": f"Dominio: {domain}\n\nTesto della homepage:\n{text}"}
-        ],
-        output_format=DomainVerdict,
-        **({"output_config": {"effort": task.effort}} if task.effort else {}),
-        betas=["server-side-fallback-2026-07-01"],
-        fallbacks="default",
-    )
-    prices = cfg.llm.prices_usd_per_mtok
-    price = prices.get(response.model) or prices[task.model]
+    try:
+        response = llm.responses.parse(
+            model=task.model,
+            instructions=task.prompt_text(),
+            input=f"Dominio: {domain}\n\nTesto della homepage:\n{text}",
+            text_format=DomainVerdict,
+            max_output_tokens=task.max_tokens,
+            **({"reasoning": {"effort": task.effort}} if task.effort else {}),
+        )
+    except OpenAIError as e:  # rete, quota, chiave: il dominio resta da decidere
+        return None, 0.0, f"{domain}: errore LLM ({type(e).__name__})"
+    price = cfg.llm.prices_usd_per_mtok[task.model]
     usage = response.usage
     cost = (usage.input_tokens * price.input + usage.output_tokens * price.output) / 1_000_000
 
-    verdict = response.parsed_output
-    if response.stop_reason == "refusal" or verdict is None:
-        return None, cost, f"{domain}: nessuna risposta valida ({response.stop_reason})"
+    verdict = response.output_parsed
+    if verdict is None:  # rifiuto o risposta troncata
+        return None, cost, f"{domain}: nessuna risposta valida ({response.status})"
     if not verdict.quote.strip() or normalize(verdict.quote) not in normalize(text):
         return None, cost, f"{domain}: citazione non presente nel testo, risposta scartata"
     conn.execute(
