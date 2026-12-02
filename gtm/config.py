@@ -141,7 +141,7 @@ class Llm(Strict):
 
 
 class Config(Strict):
-    """Un campo per file: l'errore di validazione inizia col nome del file (es. sources.apify...)."""
+    """Un campo per file: l'errore di validazione inizia col nome del file (sources.apify...)."""
 
     sources: Sources
     filters: Filters
@@ -151,7 +151,10 @@ class Config(Strict):
 
 
 def read_raw(config_dir: Path = CONFIG_DIR) -> dict:
-    return {name: yaml.safe_load((config_dir / f"{name}.yaml").read_text()) for name in Config.model_fields}
+    return {
+        name: yaml.safe_load((config_dir / f"{name}.yaml").read_text())
+        for name in Config.model_fields
+    }
 
 
 def load(config_dir: Path = CONFIG_DIR) -> Config:

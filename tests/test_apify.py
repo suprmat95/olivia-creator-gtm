@@ -16,14 +16,23 @@ ACTORS = {
         timeout_secs=600,
     ),
     "priced": Actor(
-        id="apify/x", max_items=100, max_total_charge_usd=9.0, timeout_secs=60, price_per_item_usd=0.002
+        id="apify/x",
+        max_items=100,
+        max_total_charge_usd=9.0,
+        timeout_secs=60,
+        price_per_item_usd=0.002,
     ),
 }
 
 
 class FakeRun:
     def __init__(self, status):
-        self.id, self.status, self.default_dataset_id, self.usage_total_usd = "run1", status, "ds1", 0.12
+        self.id, self.status, self.default_dataset_id, self.usage_total_usd = (
+            "run1",
+            status,
+            "ds1",
+            0.12,
+        )
 
     def model_dump(self, **_):
         return {"id": self.id, "status": self.status}
@@ -134,6 +143,8 @@ def test_missing_token_names_the_variable(tmp_path, monkeypatch):
 def test_only_the_wrapper_imports_apify_client():
     package = Path(apify.__file__).parent
     offenders = [
-        p.name for p in package.rglob("*.py") if p.name != "apify.py" and "apify_client" in p.read_text()
+        p.name
+        for p in package.rglob("*.py")
+        if p.name != "apify.py" and "apify_client" in p.read_text()
     ]
     assert offenders == []

@@ -45,13 +45,14 @@ def run_actor(
         raise KeyError(f"actor '{key}' non presente in config/sources.yaml")
     actor = actors[key]
     limit = actor.max_items if max_items is None else min(max_items, actor.max_items)
-    if limit < 1:
-        raise ValueError(f"max_items deve essere almeno 1, non {limit}")  # 0 per Apify = nessun limite
+    if limit < 1:  # per Apify 0 vuol dire nessun limite
+        raise ValueError(f"max_items deve essere almeno 1, non {limit}")
 
     if dry_run:
         # Prezzo ignoto (prima di M1) → si mostra il tetto di spesa configurato.
         price = actor.price_per_item_usd
-        return Result([], None, actor.max_total_charge_usd if price is None else limit * price, None)
+        estimate = actor.max_total_charge_usd if price is None else limit * price
+        return Result([], None, estimate, None)
 
     client = client or ApifyClient(_token())
     run = client.actor(actor.id).call(

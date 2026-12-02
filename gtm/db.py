@@ -135,7 +135,7 @@ CREATE TABLE snapshots (
   followers INTEGER,
   following INTEGER,
   posts_count INTEGER,
-  profile_hash TEXT,                             -- bio + email + link: se cambia, ricontrollo agenzia
+  profile_hash TEXT,                             -- bio+email+link: cambia → ricontrollo agenzia
   metrics TEXT,                                  -- JSON (M3)
   PRIMARY KEY (creator_id, taken_at)
 );
@@ -218,7 +218,7 @@ MIGRATIONS = [V1]
 
 
 def connect(path: Path | str = DB_PATH) -> sqlite3.Connection:
-    """Apre il DB, attiva le foreign key e applica le migrazioni mancanti, ognuna in una transazione."""
+    """Apre il DB, attiva le foreign key, applica le migrazioni mancanti (una transazione l'una)."""
     if str(path) != ":memory:":
         Path(path).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path)

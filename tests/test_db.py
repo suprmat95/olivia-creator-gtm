@@ -82,7 +82,9 @@ def test_handle_is_case_insensitive(conn):
 
 def test_foreign_keys_are_on(conn):
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
-        conn.execute("INSERT INTO source_hits (creator_id, source, query) VALUES (999, 'hashtag', 'x')")
+        conn.execute(
+            "INSERT INTO source_hits (creator_id, source, query) VALUES (999, 'hashtag', 'x')"
+        )
 
 
 def test_creator_with_code_cannot_be_deleted(conn):
