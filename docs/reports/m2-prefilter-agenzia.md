@@ -119,6 +119,16 @@ Follower dei 29: da 4,6k a 117k, media 39k.
 3. **Roster parziali:** Gotha pubblica 2 handle su 8; le agenzie in JavaScript o in PDF restano fuori.
 4. **Categoria Instagram spesso assente** negli account menzionati.
 
+## Sonda Linktree (2026-12-02, dopo la revisione)
+
+Matteo ha chiesto di provare un actor Apify per Linktree. Scelto `memo23/biolink-scraper`: lavora senza login, legge Linktree, Beacons, Komi, link.me e altri servizi, e addebita a parte le email trovate. È configurato in `sources.yaml` con i suoi tetti.
+
+- **Esito:** 4 pagine Linktree su 4 lette, con titolo e URL di ogni link. Sono le 4 che avevano risposto 403.
+- **Costo:** 0,017 USD (0,005 a run + 0,003 a pagina + 0,002 per email trovata). Ai volumi della spec sono circa 300 pagine al mese, meno di 1 USD.
+- **Email trovate:** 0 su 4. Nessun link "Management": su queste pagine il buco non nascondeva agenzie.
+- **Utile per M4:** i titoli dei link riportano i codici sconto dei brand (Prozis, Women's Best, KoRo, Tsunami…). È un segnale diretto di `competitor_promos` e `accepts_collabs`.
+
 ## Domande aperte
 
-1. **Linktree.** Accettiamo il buco (gli `unknown` ricevono comunque la domanda sul management), oppure valuto un actor Apify che legga Linktree (costo da verificare con una sonda da pochi centesimi)?
+1. **Linktree.** La sonda funziona. Propongo di integrarlo in `enrich`: le pagine che rispondono 403 passano in un'unica chiamata all'actor e il risultato finisce in `link_page` nello stesso formato.
+2. **Email del pulsante contatti.** `memo23/instagram-email-phone-scraper` dichiara di leggere senza login il pulsante contatti di Instagram, la bio e il link in bio (2 USD ogni 1.000 profili + 5 USD ogni 1.000 contatti). È la causa principale dell'83% di `unknown`. Propongo una sonda sui 24 `unknown` (circa 0,15 USD) per vedere quante email porta e verificare che rispetti la regola 2.

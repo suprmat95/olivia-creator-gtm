@@ -56,6 +56,13 @@ apify:
       # detailedData serve per view dei reel, productType, paidPartnership, menzioni (+0,0008/post)
       input: {dataDetailLevel: detailedData, skipPinnedPosts: true}
       price_per_item_usd: 0.0023
+    linktree:  # pagine link in bio che rispondono 403 a una richiesta diretta (Linktree), senza login
+      id: memo23/biolink-scraper
+      max_items: 50
+      max_total_charge_usd: 0.5
+      timeout_secs: 300
+      input: {scrapeEmails: true, scrapePhones: false, scrapeSocials: true, followLinkPages: false, compact: true}
+      price_per_item_usd: 0.005  # 0,003 a pagina + 0,002 per email trovata (+0,005 per run)
     comments:
       id: apify/instagram-comment-scraper
       max_items: 200
