@@ -72,12 +72,14 @@ shortlisted → synced
 **Segnali forti → `represented` → `excluded`:**
 - handle nella tabella `agency_roster`;
 - email business su un dominio classificato come agenzia in `domains` (l'actor non dà l'email business: si usa quella trovata in bio o nel link in bio, M1);
-- bio con parola di management (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`…, da `config/agency.yaml`) **seguita da** un'email o una @menzione che non è il creator;
+- bio con parola di management (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`…, da `config/agency.yaml`) **seguita da** un'email o una @menzione che non è il creator, **e il contatto è verificato come agenzia** (dominio classificato in `domains` o account con categoria/bio da agenzia). Se la verifica non conferma, il creator resta `unknown` con quell'evidenza: niente esclusione, e la bozza chiede del management;
 - account menzionato in bio con categoria/bio da agenzia;
 - link in bio verso pagina di management o form su dominio di agenzia;
 - risposta del creator registrata nello Sheet.
 
 **`independent`:** email su provider personale (gmail, icloud, outlook, hotmail, libero, yahoo…) o su un dominio che corrisponde al nome/sito del creator.
+
+**Italia:** passa chi ha paese Italia (sezione about) **o** scrive in italiano (bio + ultimi post); si esclude solo con un segnale straniero e nessuno italiano.
 
 **Mai motivo di esclusione:** numero o grandezza delle sponsorizzazioni, "per collaborazioni scrivi a…" con email personale.
 
