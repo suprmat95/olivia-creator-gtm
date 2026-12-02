@@ -66,6 +66,7 @@ class Filters(Strict):
     prefilter_followers: Range
     target_followers: Range
     language: str
+    country: str
     language_detection: LanguageDetection
     max_days_since_last_post: PositiveInt
     posts_per_creator: PositiveInt

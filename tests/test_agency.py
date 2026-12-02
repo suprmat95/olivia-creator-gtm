@@ -1,0 +1,228 @@
+import json
+from types import SimpleNamespace
+
+import httpx
+import pytest
+from fake_apify import FakeClient
+
+from gtm import config, db
+from gtm.agency import check, domains
+
+CFG = config.load()
+
+HOMEPAGES = {
+    "https://agenziastelle.it": "<html><body><h1>Agenzia Stelle</h1><p>Rappresentiamo in esclusiva "
+    "creator e talent del food e del fitness. Scopri il nostro roster e richiedi un booking per i "
+    "tuoi progetti con i brand. Talent management dal 2015, con sede a Milano e Roma."
+    "</p></body></html>",
+    "https://studionutri.it": "<html><body><h1>Studio di nutrizione</h1><p>Visite nutrizionali, "
+    "piani alimentari personalizzati e consulenze online. Prenota la tua prima visita con la "
+    "dottoressa: ricevo a Bologna il martedì e il giovedì, anche in videochiamata."
+    "</p></body></html>",
+}
+
+
+class FakeLLM:
+    """Al posto di anthropic.Anthropic: risponde da `verdicts` (dominio → (agenzia?, citazione))."""
+
+    def __init__(self, verdicts):
+        self.verdicts, self.calls = verdicts, []
+        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
+
+    def parse(self, **kwargs):
+        self.calls.append(kwargs)
+        domain = kwargs["messages"][0]["content"].split("\n")[0].removeprefix("Dominio: ")
+        is_agency, quote = self.verdicts[domain]
+        return SimpleNamespace(
+            parsed_output=domains.DomainVerdict(is_agency=is_agency, quote=quote),
+            stop_reason="end_turn",
+            model=kwargs["model"],
+            usage=SimpleNamespace(input_tokens=2000, output_tokens=100),
+        )
+
+
+def http_client():
+    def handler(request):
+        html = HOMEPAGES.get(str(request.url).rstrip("/"))
+        return httpx.Response(200, html=html) if html else httpx.Response(404)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
+
+
+AGENCY_QUOTE = (True, "Rappresentiamo in esclusiva creator e talent del food e del fitness.")
+STUDIO_QUOTE = (False, "Visite nutrizionali, piani alimentari personalizzati e consulenze online.")
+
+
+@pytest.fixture
+def conn(tmp_path):
+    conn = db.connect(tmp_path / "leads.db")
+    yield conn
+    conn.close()
+
+
+def enriched(conn, handle, bio="", link_page=None, full_name=None, external_url=None):
+    cid, _ = db.add_creator(conn, handle, full_name=full_name)
+    conn.execute(
+        "UPDATE creators SET bio = ?, link_page = ?, external_url = ? WHERE id = ?",
+        (bio, json.dumps(link_page) if link_page else None, external_url, cid),
+    )
+    db.advance(conn, cid, "discovered", "prefiltered")
+    db.advance(conn, cid, "prefiltered", "enriched")
+    conn.commit()
+
+
+def run(conn, tmp_path, llm=None, client=None, **kwargs):
+    llm = llm or FakeLLM({"agenziastelle.it": AGENCY_QUOTE, "studionutri.it": STUDIO_QUOTE})
+    out = check.check(conn, CFG, run_id=None, http=http_client(), llm=llm,
+                      client=client or FakeClient([]), raw_dir=tmp_path, **kwargs)  # fmt: skip
+    return out, llm
+
+
+def status(conn, handle):
+    r = conn.execute("SELECT * FROM creators WHERE handle = ?", (handle,)).fetchone()
+    evidence = json.loads(r["agency_evidence"]) if r["agency_evidence"] else {}
+    return r["status"], r["agency_status"], evidence.get("source")
+
+
+# --- segnali forti → excluded ---
+
+
+def test_roster(conn, tmp_path):
+    enriched(conn, "anna.fit", bio="ricette")
+    conn.execute(
+        "INSERT INTO agency_roster (handle, agency, source_url) VALUES ('anna.fit', 'Power', 'u')"
+    )
+    run(conn, tmp_path)
+    assert status(conn, "anna.fit") == ("excluded", "represented", "roster")
+
+
+def test_bio_mention_of_an_agency_account(conn, tmp_path):
+    enriched(conn, "bea", bio="Ricette fit 🍳 | @power_agency")
+    conn.execute("INSERT INTO accounts (handle, is_agency, evidence, source) "
+                 "VALUES ('power_agency', 1, 'account di Power', 'roster')")  # fmt: skip
+    run(conn, tmp_path)
+    assert status(conn, "bea") == ("excluded", "represented", "bio_mention")
+
+
+def test_email_on_agency_domain_is_classified_once(conn, tmp_path):
+    enriched(conn, "carla", bio="📩 collab: talent@agenziastelle.it")
+    enriched(conn, "dora", link_page={"emails": ["dora@agenziastelle.it"], "links": []})
+
+    out, llm = run(conn, tmp_path)
+
+    assert status(conn, "carla") == ("excluded", "represented", "email_domain")
+    assert status(conn, "dora") == ("excluded", "represented", "email_domain")
+    assert len(llm.calls) == 1  # il secondo creator usa la cache di `domains`
+    assert out.llm_cost_usd == pytest.approx((2000 * 4 + 100 * 20) / 1e6)
+    stored = conn.execute("SELECT is_agency, classified_by FROM domains").fetchone()
+    assert tuple(stored) == (1, "llm:claude-opus-5-5@domain_v1")
+
+
+def test_management_link_to_agency_domain(conn, tmp_path):
+    page = {"final_url": "https://linktr.ee/eva", "emails": [], "links": [
+        {"url": "https://agenziastelle.it/talent/eva", "text": "Management"},
+        {"url": "https://shop.it/ebook", "text": "Il mio ebook"}]}  # fmt: skip
+    enriched(conn, "eva", link_page=page)
+    run(conn, tmp_path)
+    assert status(conn, "eva") == ("excluded", "represented", "link_management")
+
+
+def test_excluded_row_is_minimized(conn, tmp_path):
+    enriched(conn, "carla", bio="collab: talent@agenziastelle.it")
+    run(conn, tmp_path)
+    r = conn.execute("SELECT bio, exclude_reason, exclude_evidence FROM creators").fetchone()
+    assert r["bio"] is None and r["exclude_reason"] == "agency_email_domain"
+    assert "talent@agenziastelle.it" in r["exclude_evidence"]
+
+
+# --- mai escludere senza un segnale forte verificato ---
+
+
+def test_personal_email_is_independent(conn, tmp_path):
+    enriched(conn, "fede", bio="Per collaborazioni scrivi a fede.ricette@gmail.com")
+    _, llm = run(conn, tmp_path)
+    assert status(conn, "fede") == ("agency_checked", "independent", "personal_email")
+    assert llm.calls == []
+
+
+def test_own_domain_is_independent(conn, tmp_path):
+    enriched(conn, "giulia.fit", bio="info@giuliafit.it", full_name="Giulia Rossi")
+    _, llm = run(conn, tmp_path)
+    assert status(conn, "giulia.fit") == ("agency_checked", "independent", "own_domain")
+    assert llm.calls == []
+
+
+def test_booking_with_own_personal_email_is_not_management(conn, tmp_path):
+    enriched(conn, "ilaria", bio="Booking: ilaria.coach@gmail.com")
+    run(conn, tmp_path)
+    assert status(conn, "ilaria") == ("agency_checked", "independent", "personal_email")
+
+
+def test_management_contact_not_confirmed_stays_unknown(conn, tmp_path):
+    # la nutrizionista che rimanda al suo studio: dominio non di agenzia → non si esclude
+    enriched(conn, "dott.nutri", bio="Booking consulenze: info@studionutri.it")
+    run(conn, tmp_path)
+    assert status(conn, "dott.nutri") == ("agency_checked", "unknown", "bio_management")
+
+
+def test_many_sponsorships_never_exclude(conn, tmp_path):
+    bio = "Ricette fit #adv @nike @yazio @prozis codice LUCA10 per lo sconto"
+    enriched(conn, "luca", bio=bio)
+    client = FakeClient([
+        {"username": "nike", "businessCategoryName": "Sportswear Store", "biography": "Just do it"},
+        {"username": "yazio", "businessCategoryName": "App Page", "biography": "Calorie counter"},
+        {"username": "prozis", "businessCategoryName": "Brand", "biography": "Nutrition"},
+    ])  # fmt: skip
+    run(conn, tmp_path, client=client)
+    assert status(conn, "luca") == ("agency_checked", "unknown", "none")
+
+
+def test_invented_quote_is_discarded(conn, tmp_path):
+    enriched(conn, "carla", bio="collab: talent@agenziastelle.it")
+    llm = FakeLLM({"agenziastelle.it": (True, "Siamo la prima agenzia d'Italia")})  # non nel testo
+    out, _ = run(conn, tmp_path, llm=llm)
+    assert status(conn, "carla")[0] == "agency_checked"
+    assert conn.execute("SELECT count(*) FROM domains").fetchone()[0] == 0
+    assert any("citazione non presente" in e for e in out.errors)
+
+
+def test_unreachable_domain_does_not_exclude(conn, tmp_path):
+    enriched(conn, "mara", bio="mara@dominioignoto.it")
+    out, llm = run(conn, tmp_path)
+    assert status(conn, "mara") == ("agency_checked", "unknown", "none")
+    assert llm.calls == [] and "non raggiungibile" in out.errors[0]
+
+
+# --- account menzionati, idempotenza, dry-run ---
+
+
+def test_mentioned_accounts_are_scraped_once_and_cached(conn, tmp_path):
+    enriched(conn, "nina", bio="Mgmt: @stelle.talent")
+    client = FakeClient([{"username": "stelle.talent", "businessCategoryName": "Talent Agent"}])
+    run(conn, tmp_path, client=client)
+
+    [(_, kwargs)] = client.calls
+    assert kwargs["run_input"] == {"usernames": ["stelle.talent"], "includeAboutSection": False}
+    assert status(conn, "nina") == ("excluded", "represented", "bio_mention")
+
+    enriched(conn, "olga", bio="Mgmt: @stelle.talent")
+    again = FakeClient([])
+    run(conn, tmp_path, client=again)
+    assert again.calls == [] and status(conn, "olga")[1] == "represented"
+
+
+def test_second_run_does_nothing(conn, tmp_path):
+    enriched(conn, "carla", bio="collab: talent@agenziastelle.it")
+    run(conn, tmp_path)
+    out, llm = run(conn, tmp_path)
+    assert out.n_in == 0 and llm.calls == []
+
+
+def test_dry_run_calls_nothing_and_writes_nothing(conn, tmp_path):
+    enriched(conn, "carla", bio="collab: talent@agenziastelle.it @qualcuno")
+    client = FakeClient([])
+    out, llm = run(conn, tmp_path, client=client, dry_run=True)
+    assert llm.calls == [] and client.calls == []
+    assert status(conn, "carla") == ("enriched", None, None)
+    assert "domini da classificare con l'LLM: 1" in out.plan
+    assert any(line.startswith("account menzionati in bio da controllare: 1") for line in out.plan)

@@ -2,6 +2,7 @@
 prefilter_followers: {min: 4000, max: 120000}
 target_followers: {min: 5000, max: 100000}
 language: it
+country: Italy        # valore di about.country nel profile scraper
 
 # Lingua (langdetect) di caption e bio, ripulite da hashtag, menzioni, link ed emoji.
 # Sotto min_chars lettere o sotto min_prob è "incerta" e non esclude mai.
