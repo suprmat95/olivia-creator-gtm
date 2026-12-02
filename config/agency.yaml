@@ -28,5 +28,41 @@ personal_email_providers:
   - virgilio.it
   - tiscali.it
 
-# Agenzie talent italiane: {name, roster_url}. Lista iniziale da costruire per M2 (spec §15.2).
-agencies: []
+# Agenzie talent italiane con roster pubblico (spec §15.2). Lista iniziale del 2026-12-02,
+# da aggiornare a mano. Solo agenzie di management (rappresentanza dei creator): esclusi
+# piattaforme e network di campagne (TOAgency, Minfluencer, Primo Agency, Cose Agency…),
+# perché esserci iscritti non significa avere un management.
+# "in pagina" = handle Instagram nell'HTML della pagina roster;
+# "schede" = handle nelle pagine dei singoli talent linkate dal roster (va seguito un livello).
+# In tutte le pagine compare anche l'account dell'agenzia, che non è un talent.
+agencies:
+  # --- nicchia Olivia (food, fitness, wellness, nutrizione) ---
+  - name: Power Talent Agency      # Mondadori, Milano. Wellness, fitness, nutrizione. Schede /talent/ (16)
+    roster_url: https://www.power-talentagency.it/
+  - name: Zenzero Talent Agency    # Mondadori/GialloZafferano, Milano. Food. Schede /talent/ (27)
+    roster_url: https://www.zenzero-talentagency.it/
+  - name: Hoopygang (HoopyTalent)  # Milano. Beauty, entertainment, food & fitness. In pagina (32)
+    roster_url: https://hoopygang.com/i-talent
+  - name: mm studio                # Milano. Moda, lifestyle, food. In pagina (5 link + @menzioni)
+    roster_url: https://www.mm.studio/talent/
+  - name: Stardust                 # GEDI, Roma. Verticali fitness e food tra gli altri. Schede /talents-creators/ (35)
+    roster_url: https://www.gruppostardust.com/en/talents-creators
+  # --- generaliste ---
+  - name: Show Reel Factory        # Milano. Generalista, include fitness. Schede /talent/ (46)
+    roster_url: https://showreelfactory.it/talent
+  - name: DDF Influencer Agency    # Roma. Family, lifestyle, beauty. In pagina (22)
+    roster_url: https://www.ddfinfluenceragency.com/it/influencer
+  - name: Amagency                 # Milano. Moda, beauty, qualche food. In pagina (25)
+    roster_url: https://amagency.eu/talent/
+  - name: Gotha Agency             # Milano. Fashion, lifestyle. In pagina (pochi handle, sito a pagina unica)
+    roster_url: https://gothacreator.com/
+  - name: The Akkademia Agency     # Roma. "100+ creator nel network": in pagina solo i top (7)
+    roster_url: https://www.theakkademia.com/
+
+# Trovate ma non leggibili senza browser o senza roster pubblico (da controllare a mano):
+# - Good Vibration (Milano): roster generato in JavaScript, goodvibrationgroup.com
+# - Housegram (Roma, Gen Z): roster solo in PDF, housegram.it
+# - One Shot Agency (Milano): nessun roster pubblico oltre a Zenzero, oneshotgroup.it
+# - Plurimum Network (Roma, tech): roster su pagina esterna, plurimumnetwork.com
+# - Fortitude (Milano, sport): niente schede leggibili, fortitudesport.it
+# - BEE Management (Torino): errore TLS sul sito, beemgmt.it
