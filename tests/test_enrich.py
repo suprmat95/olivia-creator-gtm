@@ -1,26 +1,37 @@
 import json
 from pathlib import Path
 
+import httpx
 import pytest
 from fake_apify import FakeClient
 from typer.testing import CliRunner
 
 from gtm import config, db
 from gtm.cli import app
-from gtm.enrich import posts, profile
+from gtm.enrich import bio_crawler, enrich, posts, profile
 
 FIXTURES = Path(__file__).parent / "fixtures"
-PROFILES = json.loads(
-    (FIXTURES / "profile.json").read_text()
-)  # creator_01, creator_04, 1 non trovato
+PROFILES = json.loads((FIXTURES / "profile.json").read_text())  # creator_01, _04, 1 non trovato
 POSTS = json.loads((FIXTURES / "posts.json").read_text())  # 3 post di creator_01
 
-ACTORS = config.load().sources.apify.actors
+CFG = config.load()
+ACTORS = CFG.sources.apify.actors
 HANDLES = ["creator_01", "creator_04", "creator_18"]
+GENERIC = CFG.agency.generic_domains
 
 
 def responder(actor_id, run_input):
     return list(PROFILES if "profile" in actor_id else POSTS)
+
+
+def http_serving(pages: dict[str, str]) -> httpx.Client:
+    """Client HTTP finto: url → html, 404 per il resto."""
+
+    def handler(request):
+        html = pages.get(str(request.url))
+        return httpx.Response(200, html=html) if html else httpx.Response(404)
+
+    return httpx.Client(transport=httpx.MockTransport(handler))
 
 
 @pytest.fixture
@@ -36,53 +47,51 @@ def creator(conn, handle):
     return conn.execute("SELECT * FROM creators WHERE handle = ?", (handle,)).fetchone()
 
 
+def fetch_profiles(conn, handles, client, tmp_path, dry_run=False):
+    return profile.fetch(
+        conn, ACTORS, handles, detect=lambda text: "it", dry_run=dry_run,
+        client=client, raw_dir=tmp_path,
+    )  # fmt: skip
+
+
+# --- profilo ---
+
+
 def test_profile_fills_creator_columns(conn, tmp_path):
-    out = profile.fetch(
-        conn,
-        ACTORS,
-        HANDLES,
-        dry_run=False,
-        client=FakeClient(responder=responder),
-        raw_dir=tmp_path,
-    )
+    out = fetch_profiles(conn, HANDLES, FakeClient(responder=responder), tmp_path)
 
     row = creator(conn, "creator_01")
     assert (row["followers"], row["is_business"], row["category"]) == (4967, 0, "Digital creator")
     assert row["last_post_at"] == max(p["timestamp"] for p in PROFILES[0]["latestPosts"])
-    assert row["status"] == "discovered"  # M1: l'enrich di prova non fa avanzare lo status
+    assert (row["country"], row["language"], row["is_private"]) == ("Italy", "it", 0)
+    assert creator(conn, "creator_04")["country"] is None  # "Not shared" = non dichiarato
     assert row["business_email"] is None  # l'actor non la restituisce (M1)
     assert out.n_out == 2 and out.errors == ["creator_18: profilo non trovato"]
 
 
 def test_profile_is_fetched_once(conn, tmp_path):
-    profile.fetch(
-        conn,
-        ACTORS,
-        HANDLES,
-        dry_run=False,
-        client=FakeClient(responder=responder),
-        raw_dir=tmp_path,
-    )
+    fetch_profiles(conn, HANDLES, FakeClient(responder=responder), tmp_path)
     client = FakeClient(responder=responder)
-    profile.fetch(
-        conn, ACTORS, ["creator_01", "creator_04"], dry_run=False, client=client, raw_dir=tmp_path
-    )
+    fetch_profiles(conn, ["creator_01", "creator_04"], client, tmp_path)
     assert client.calls == []
+
+
+# --- post ---
 
 
 def test_posts_are_saved_once_with_limits(conn, tmp_path):
     client = FakeClient(responder=responder)
-    out = posts.fetch(conn, ACTORS, HANDLES, 40, dry_run=False, client=client, raw_dir=tmp_path)
+    out = posts.fetch(conn, ACTORS, HANDLES, 24, dry_run=False, client=client, raw_dir=tmp_path)
 
     [(_, kwargs)] = client.calls
-    assert kwargs["max_items"] == 3 * 40
-    assert kwargs["run_input"]["resultsLimit"] == 40
+    assert kwargs["max_items"] == 3 * 24
+    assert kwargs["run_input"]["resultsLimit"] == 24
     assert kwargs["run_input"]["dataDetailLevel"] == "detailedData"  # dalla config
     assert out.n_out == 1
     assert conn.execute("SELECT count(*) FROM posts").fetchone()[0] == 3
 
     again = FakeClient(responder=responder)
-    posts.fetch(conn, ACTORS, ["creator_01"], 40, dry_run=False, client=again, raw_dir=tmp_path)
+    posts.fetch(conn, ACTORS, ["creator_01"], 24, dry_run=False, client=again, raw_dir=tmp_path)
     assert again.calls == []
 
 
@@ -109,30 +118,6 @@ def test_post_parse_treats_hidden_counts_as_missing():
     assert posts.parse({"error": "not_found"}) is None
 
 
-def test_dry_run_estimates_and_writes_nothing(conn, tmp_path):
-    client = FakeClient(responder=responder)
-    p = profile.fetch(conn, ACTORS, HANDLES, dry_run=True, client=client, raw_dir=tmp_path)
-    q = posts.fetch(conn, ACTORS, HANDLES, 40, dry_run=True, client=client, raw_dir=tmp_path)
-    assert client.calls == [] and creator(conn, "creator_01")["followers"] is None
-    assert p.apify_cost_usd == pytest.approx(3 * 0.0083)
-    assert q.apify_cost_usd == pytest.approx(3 * 40 * 0.0023)
-
-
-def test_cli_enrich_needs_handles_in_m1(no_dotenv):
-    result = CliRunner().invoke(app, ["enrich"])
-    assert result.exit_code == 1 and "--handles" in result.output
-
-
-def test_cli_enrich_reports_unknown_handles(tmp_path, monkeypatch, no_dotenv):
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "leads.db")
-    db.connect(db.DB_PATH).close()
-    handles = tmp_path / "handles.txt"
-    handles.write_text("# prova\n@Sconosciuto\n")
-    result = CliRunner().invoke(app, ["enrich", "--handles", str(handles), "--dry-run"])
-    assert result.exit_code == 0, result.output
-    assert "sconosciuto: non è tra i creator scoperti" in result.output
-
-
 def test_collab_post_belongs_to_the_requested_profile(conn, tmp_path):
     collab = {
         **POSTS[2],
@@ -145,6 +130,95 @@ def test_collab_post_belongs_to_the_requested_profile(conn, tmp_path):
         conn, ACTORS, ["creator_01"], 40,
         dry_run=False, client=FakeClient([*POSTS, collab]), raw_dir=tmp_path,
     )  # fmt: skip
-    owner = conn.execute("SELECT c.handle FROM posts p JOIN creators c ON c.id = p.creator_id "
-                         "WHERE p.id = '777'").fetchone()  # fmt: skip
+    owner = conn.execute(
+        "SELECT c.handle FROM posts p JOIN creators c ON c.id = p.creator_id WHERE p.id = '777'"
+    ).fetchone()
     assert owner[0] == "creator_01"
+
+
+# --- link in bio ---
+
+LINKTREE = (FIXTURES / "linkinbio.html").read_text()
+
+
+def test_crawl_extracts_visible_emails_and_links():
+    page = bio_crawler.crawl(http_serving({"https://linktr.ee/creator_01": LINKTREE}),
+                             "https://linktr.ee/creator_01", GENERIC)  # fmt: skip
+    assert page["emails"] == ["collab@agenziastelle.it", "creator01@gmail.com"]
+    texts = {link["text"]: link["url"] for link in page["links"]}
+    assert texts["Management"] == "https://agenziastelle.it/talent/creator01"
+    assert "error" not in page
+
+
+@pytest.mark.parametrize(
+    "url", ["javascript:alert(1)", "http://localhost/admin", "http://192.168.1.1/", "ftp://x.it/"]
+)
+def test_crawl_refuses_non_public_urls(url):
+    page = bio_crawler.crawl(http_serving({}), url, GENERIC)
+    assert "ValueError" in page["error"]
+
+
+def test_crawl_records_http_errors():
+    page = bio_crawler.crawl(http_serving({}), "https://example.com/missing", GENERIC)
+    assert "HTTPStatusError" in page["error"]
+
+
+# --- stage ---
+
+
+def prefiltered(conn, handle, external_url=None):
+    cid = creator(conn, handle)["id"]
+    conn.execute("UPDATE creators SET external_url = ? WHERE id = ?", (external_url, cid))
+    db.advance(conn, cid, "discovered", "prefiltered")
+    conn.commit()
+
+
+def test_stage_enriches_prefiltered_with_posts_and_link_page(conn, tmp_path):
+    prefiltered(conn, "creator_01", "https://linktr.ee/creator_01")
+    http = http_serving({"https://linktr.ee/creator_01": LINKTREE})
+
+    out = enrich(conn, CFG, run_id=None, http=http, client=FakeClient(responder=responder),
+                 raw_dir=tmp_path)  # fmt: skip
+
+    row = creator(conn, "creator_01")
+    assert row["status"] == "enriched" and out.n_out == 1
+    assert json.loads(row["link_page"])["emails"] == [
+        "collab@agenziastelle.it",
+        "creator01@gmail.com",
+    ]
+    assert creator(conn, "creator_04")["status"] == "discovered"  # non era prefiltered
+
+
+def test_stage_without_posts_stays_prefiltered(conn, tmp_path):
+    prefiltered(conn, "creator_04")
+    enrich(conn, CFG, run_id=None, http=http_serving({}), client=FakeClient([]), raw_dir=tmp_path)
+    assert creator(conn, "creator_04")["status"] == "prefiltered"
+
+
+def test_manual_handles_fetch_but_do_not_change_status(conn, tmp_path):
+    out = enrich(conn, CFG, run_id=None, handles=["creator_01", "ignoto"], http=http_serving({}),
+                 client=FakeClient(responder=responder), raw_dir=tmp_path)  # fmt: skip
+    row = creator(conn, "creator_01")
+    assert row["status"] == "discovered" and row["followers"] == 4967
+    assert "ignoto: non è tra i creator scoperti" in out.errors
+
+
+def test_stage_dry_run_estimates_and_writes_nothing(conn, tmp_path):
+    prefiltered(conn, "creator_01", "https://linktr.ee/creator_01")
+    client = FakeClient(responder=responder)
+    out = enrich(conn, CFG, run_id=None, dry_run=True, http=http_serving({}), client=client,
+                 raw_dir=tmp_path)  # fmt: skip
+    assert client.calls == [] and creator(conn, "creator_01")["link_page"] is None
+    assert out.apify_cost_usd == pytest.approx(24 * 0.0023)
+    assert "link in bio da leggere: 1 (gratis)" in out.plan
+
+
+def test_cli_enrich_dry_run(tmp_path, monkeypatch, no_dotenv):
+    monkeypatch.setattr(db, "DB_PATH", tmp_path / "leads.db")
+    db.connect(db.DB_PATH).close()
+    handles = tmp_path / "handles.txt"
+    handles.write_text("# prova\n@Sconosciuto\n")
+    result = CliRunner().invoke(app, ["enrich", "--handles", str(handles), "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert "sconosciuto: non è tra i creator scoperti" in result.output
+    assert CliRunner().invoke(app, ["enrich", "--dry-run"]).exit_code == 0

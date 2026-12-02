@@ -7,8 +7,9 @@ from typing import Annotated
 
 import typer
 
-from gtm import config, db, sources
-from gtm.enrich import posts, profile
+from gtm import config, db, prefilter, sources, web
+from gtm.agency import check, roster
+from gtm.enrich import enrich as enrich_stage
 
 app = typer.Typer(no_args_is_help=True, help="Pipeline creator Instagram per Olivia.")
 
@@ -24,8 +25,6 @@ DryRun = Annotated[
 # Stage non ancora implementati → milestone che li implementa. Ogni milestone toglie
 # la sua riga e scrive il comando vero.
 PENDING = {
-    "prefilter": ("Follower, lingua, attività, agenzia da bio e roster.", "M2"),
-    "agency": ("Controllo agenzia con segnali forti.", "M2"),
     "metrics": ("Metriche e snapshot.", "M3"),
     "classify": ("Classificazione LLM con citazioni verificate.", "M4"),
     "score": ("Score e taglio shortlist/parked.", "M4"),
@@ -33,7 +32,6 @@ PENDING = {
     "sync": ("Sync con lo Sheet, senza toccare le colonne umane.", "M5"),
     "report": ("Report di rendimento per fonte e codici creator.", "M6"),
     "purge": ("Cancella i dati scaduti (esclusi 6 mesi, post 30 giorni).", "M3"),
-    "roster": ("Aggiorna i roster delle agenzie.", "M2"),
 }
 
 
@@ -83,52 +81,72 @@ def discover(limit: Limit = None, dry_run: DryRun = False) -> None:
     )
 
 
+@app.command("roster", help="Roster delle agenzie (config/agency.yaml) → agency_roster. Gratis.")
+def roster_cmd(limit: Limit = None, dry_run: DryRun = False) -> None:
+    cfg = config.load()
+
+    def work(conn: sqlite3.Connection, run_id: int | None) -> db.Outcome:
+        out = db.Outcome()
+        with web.client() as http:
+            for site in cfg.agency.agencies[:limit]:
+                r = roster.scrape(conn, site, http, dry_run=dry_run)
+                out.n_in, out.n_out = out.n_in + r.n_in, out.n_out + r.n_out
+                out.errors += r.errors
+                out.plan += r.plan or [f"{site.name}: {r.n_out} handle"]
+        return out
+
+    _execute("roster", dry_run, work)
+
+
+@app.command(
+    "prefilter", help="Roster gratis, poi profilo con paese e filtri: follower, Italia, attività."
+)
+def prefilter_cmd(limit: Limit = None, dry_run: DryRun = False) -> None:
+    cfg = config.load()
+    _execute(
+        "prefilter",
+        dry_run,
+        lambda conn, run_id: prefilter.prefilter(
+            conn, cfg, run_id=run_id, limit=limit, dry_run=dry_run
+        ),
+    )
+
+
 Handles = Annotated[
     Path | None,
-    typer.Option(exists=True, dir_okay=False, help="File con un handle per riga (run di prova)."),
+    typer.Option(exists=True, dir_okay=False, help="Controllo a mano: un handle per riga."),
 ]
 
 
-@app.command(help="Profilo e ultimi post. In M1 solo con --handles, e non cambia lo status.")
+@app.command(help="Ultimi post e link in bio dei prefiltrati. Con --handles: controllo a mano.")
 def enrich(handles: Handles = None, limit: Limit = None, dry_run: DryRun = False) -> None:
-    if handles is None:
-        typer.echo(
-            "enrich: in M1 gira solo con --handles; la catena prefiltered → enriched arriva in M2",
-            err=True,
-        )
-        raise typer.Exit(1)
-    names = [
-        line.strip().lstrip("@").lower()
-        for line in handles.read_text().splitlines()
-        if line.strip() and not line.lstrip().startswith("#")
-    ]
+    names = None
+    if handles is not None:
+        names = [
+            line.strip().lstrip("@").lower()
+            for line in handles.read_text().splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
     cfg = config.load()
-    actors = cfg.sources.apify.actors
 
     def work(conn: sqlite3.Connection, run_id: int | None) -> db.Outcome:
-        def known(h):
-            return conn.execute("SELECT 1 FROM creators WHERE handle = ?", (h,)).fetchone()
-
-        def incomplete(h):  # manca il profilo o mancano i post
-            return conn.execute(
-                "SELECT 1 FROM creators c WHERE handle = ? AND (followers IS NULL OR NOT EXISTS "
-                "(SELECT 1 FROM posts p WHERE p.creator_id = c.id))",
-                (h,),
-            ).fetchone()
-
-        unknown = [h for h in names if not known(h)]
-        todo = [h for h in names if h not in unknown and incomplete(h)][:limit]
-        p = profile.fetch(conn, actors, todo, dry_run=dry_run)
-        q = posts.fetch(conn, actors, todo, cfg.filters.posts_per_creator, dry_run=dry_run)
-        return db.Outcome(
-            n_in=len(todo),
-            n_out=q.n_out,
-            apify_cost_usd=p.apify_cost_usd + q.apify_cost_usd,
-            errors=[f"{h}: non è tra i creator scoperti" for h in unknown] + p.errors + q.errors,
-            plan=p.plan + q.plan,
-        )
+        with web.client() as http:
+            return enrich_stage(
+                conn, cfg, run_id=run_id, limit=limit, dry_run=dry_run, handles=names, http=http
+            )
 
     _execute("enrich", dry_run, work)
+
+
+@app.command(help="Filtro agenzia: esclude solo con un segnale forte verificato.")
+def agency(limit: Limit = None, dry_run: DryRun = False) -> None:
+    cfg = config.load()
+
+    def work(conn: sqlite3.Connection, run_id: int | None) -> db.Outcome:
+        with web.client() as http:
+            return check.check(conn, cfg, run_id=run_id, limit=limit, dry_run=dry_run, http=http)
+
+    _execute("agency", dry_run, work)
 
 
 def _pending(name: str, help_text: str, milestone: str) -> None:
