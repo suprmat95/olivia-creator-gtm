@@ -71,7 +71,7 @@ shortlisted → synced
 
 **Segnali forti → `represented` → `excluded`:**
 - handle nella tabella `agency_roster`;
-- email business su un dominio classificato come agenzia in `domains` (l'actor non dà l'email business: si usa quella trovata in bio o nel link in bio, M1);
+- email business su un dominio classificato come agenzia in `domains` (email del pulsante contatti letta dall'actor `contacts`, oppure trovata in bio, nel link in bio o sul sito);
 - bio con parola di management (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`…, da `config/agency.yaml`) **seguita da** un'email o una @menzione che non è il creator, **e il contatto è verificato come agenzia** (dominio classificato in `domains` o account con categoria/bio da agenzia). Se la verifica non conferma, il creator resta `unknown` con quell'evidenza: niente esclusione, e la bozza chiede del management;
 - account menzionato in bio con categoria/bio da agenzia;
 - link in bio verso pagina di management o form su dominio di agenzia;

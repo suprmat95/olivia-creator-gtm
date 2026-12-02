@@ -45,7 +45,7 @@ Actor di partenza (da verificare con run di prova su 50 profili prima di sceglie
 
 **Verificato in M1** (`docs/reports/m1-run-di-prova.md`):
 - Actor in uso: hashtag-scraper, `apify/instagram-tagged-scraper` per i concorrenti (Mentions, senza login), profile-scraper, post-scraper con `detailedData`.
-- Nessuno restituisce l'**email business** o i **related profiles**.
+- Il profile scraper non restituisce l'**email business** né i **related profiles**. L'email business (pulsante contatti) arriva dall'actor `memo23/instagram-email-phone-scraper`, senza login (aggiunto dopo M2).
 - Solo gli hashtag in italiano non condiviso con altre lingue portano creator italiani.
 
 ## 4. Pre-filtri (prima dell'enrich)
@@ -62,7 +62,7 @@ Hashtag e menzioni non danno follower né bio (M1): il prefilter scarica il **pr
 | Segnale | Stage | Come |
 |---|---|---|
 | Handle nel roster di un'agenzia | prefilter | scrape periodico (mensile) delle pagine roster delle agenzie talent italiane → tabella `agency_roster`. La lista delle agenzie si costruisce con una ricerca iniziale e si aggiorna a mano |
-| Email business su dominio di agenzia (l'actor non la restituisce, M1: si usa l'email trovata in bio o nel link in bio) | agency_check | tabella `domains` (dominio → classificazione). Dominio nuovo → crawl della homepage → LLM: "talent/influencer agency sì/no". Risultato in cache per sempre |
+| Email business su dominio di agenzia (pulsante contatti via actor `contacts`, oppure email in bio, nel link in bio o sul sito) | agency_check | tabella `domains` (dominio → classificazione). Dominio nuovo → crawl della homepage → LLM: "talent/influencer agency sì/no". Risultato in cache per sempre |
 | Bio con management + contatto o account esterno | agency_check | regex IT/EN (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`) seguita da email o @menzione non del creator, **con contatto verificato come agenzia** (dominio o account). Non verificato → `unknown` con evidenza (decisione M2: evita di escludere, ad esempio, la nutrizionista con "booking: info@suostudio.it") |
 | Account menzionato in bio è un'agenzia | agency_check | scrape del profilo menzionato: categoria IG "Talent agent"/agenzia o bio che parla di roster/talent |
 | Link in bio verso management o form di agenzia | agency_check | crawler su Linktree/sito: link "Management", "Booking", form su dominio di agenzia |
@@ -74,7 +74,7 @@ Hashtag e menzioni non danno follower né bio (M1): il prefilter scarica il **pr
 **Ricontrollo**: a ogni nuovo snapshot, se cambiano bio, email o link esterno, si ripete agency_check prima dell'outreach.
 
 ## 6. Enrich + metriche (codice, niente LLM)
-Enrich: ultimi 24 post/reel con `detailedData` (like, commenti, view, data, caption, tag, menzioni, flag sponsorizzazione) + crawler del link in bio (anche per trovare l'email). Il profilo è già letto dal prefilter. 24 post e non 40 per costo (M1: ~83 USD/mese invece di ~138).
+Enrich: ultimi 24 post/reel con `detailedData` (like, commenti, view, data, caption, tag, menzioni, flag sponsorizzazione) + crawler del link in bio (le pagine bloccate, come Linktree, via actor) + email del pulsante contatti (actor `contacts`). Il profilo è già letto dal prefilter. 24 post e non 40 per costo (M1: ~83 USD/mese invece di ~138).
 
 Metriche:
 - **ER mediano** (like+commenti)/follower sugli ultimi 24 post, solo quelli con like visibili (11% nascosti, M1);

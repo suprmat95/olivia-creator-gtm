@@ -135,7 +135,7 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 **File/moduli.**
 - `gtm/metrics.py`: ER mediano, view mediane dei reel / follower, post a settimana, giorni dall'ultimo post, ER sponsorizzati / organici, quota di sponsorizzati, crescita follower a 30 giorni
 - `gtm/enrich/profile.py`: scrive uno snapshot (follower, seguiti, post, hash di bio + email + link) a ogni lettura del profilo
-- ricontrollo agenzia quando l'hash cambia (richiede una transizione nuova)
+- ricontrollo agenzia quando l'hash cambia (la transizione `agency_checked → enriched` e `gtm agency --recheck` esistono già, dal follow-up di M2)
 - `gtm/purge.py` e comando `purge`: esclusi dopo 6 mesi, post di chi non è in shortlist dopo 30 giorni
 - `config/filters.yaml`: marcatori di sponsorizzazione (`#adv`, `codice`, `sconto`…)
 
