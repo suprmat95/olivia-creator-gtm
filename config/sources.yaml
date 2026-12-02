@@ -1,0 +1,43 @@
+# Fonti della discovery (spec §3) e limiti di ogni actor Apify (CLAUDE.md, regola 3).
+hashtags:
+  - ricettefit
+  - mealprep
+  - deficitcalorico
+  - ricetteproteiche
+  - colazionefit
+  - dietaflessibile
+  - nutrizione
+
+# Handle Instagram dei brand: da verificare con il run di prova (M1).
+competitors:
+  - {brand: Yazio, handles: []}
+  - {brand: MyFitnessPal, handles: []}
+  - {brand: Lifesum, handles: []}
+  - {brand: Fastic, handles: []}
+
+# Ogni chiamata passa da gtm/apify.py con questi tre tetti, tutti obbligatori:
+# max_items (actor pagati a risultato), max_total_charge_usd (pagati a evento),
+# timeout_secs (pagati a consumo). Valori provvisori: li taro con M1.
+# price_per_item_usd (opzionale) serve solo alla stima del --dry-run.
+apify:
+  actors:
+    hashtag:
+      id: apify/instagram-hashtag-scraper
+      max_items: 100
+      max_total_charge_usd: 1.0
+      timeout_secs: 600
+    profile:
+      id: apify/instagram-profile-scraper
+      max_items: 50
+      max_total_charge_usd: 1.0
+      timeout_secs: 600
+    posts:
+      id: apify/instagram-post-scraper
+      max_items: 2000
+      max_total_charge_usd: 5.0
+      timeout_secs: 1800
+    comments:
+      id: apify/instagram-comment-scraper
+      max_items: 200
+      max_total_charge_usd: 1.0
+      timeout_secs: 600

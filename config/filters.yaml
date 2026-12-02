@@ -1,0 +1,16 @@
+# Pre-filtri (spec §4). Il target è 5k–100k; il prefilter tiene un margine per la crescita.
+prefilter_followers: {min: 4000, max: 120000}
+target_followers: {min: 5000, max: 100000}
+language: it
+max_days_since_last_post: 30
+posts_per_creator: 40
+
+# Marcatori di post sponsorizzato (caption/hashtag), usati da metriche e discovery concorrenti.
+sponsorship_markers:
+  - "#adv"
+  - "#ad"
+  - "#sponsorizzato"
+  - "#advertising"
+  - codice
+  - sconto
+  - collaborazione retribuita

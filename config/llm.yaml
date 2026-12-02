@@ -1,0 +1,4 @@
+# Modelli per task. Prompt e versioni arrivano con la milestone che li usa (config/prompts/).
+classify: {model: claude-haiku-5-5}   # spec §7: modello piccolo ed economico
+draft: {model: claude-opus-5-5}
+domain: {model: claude-opus-5-5}      # una chiamata per dominio nuovo, poi cache

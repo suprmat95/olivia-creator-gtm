@@ -1,0 +1,32 @@
+# Filtro agenzia (spec §5, CLAUDE.md). Solo segnali forti escludono.
+
+# Parole di management: escludono solo se seguite da un'email o @menzione che non è il creator.
+management_keywords:
+  - management
+  - mgmt
+  - managed by
+  - rep by
+  - booking
+  - talent
+  - agenzia
+
+# Email business su questi domini → independent.
+personal_email_providers:
+  - gmail.com
+  - googlemail.com
+  - icloud.com
+  - me.com
+  - outlook.com
+  - outlook.it
+  - hotmail.com
+  - hotmail.it
+  - live.com
+  - live.it
+  - libero.it
+  - yahoo.com
+  - yahoo.it
+  - virgilio.it
+  - tiscali.it
+
+# Agenzie talent italiane: {name, roster_url}. Lista iniziale da costruire per M2 (spec §15.2).
+agencies: []
