@@ -45,7 +45,7 @@ def run_actor(
     dry_run: bool,
     max_items: int | None = None,
     client: ApifyClient | None = None,
-    raw_dir: Path = RAW_DIR,
+    raw_dir: Path | None = None,
 ) -> Result:
     if key not in actors:
         raise KeyError(f"actor '{key}' non presente in config/sources.yaml")
@@ -76,7 +76,7 @@ def run_actor(
     run, settled = _settle(client, run, len(items))
     cost = run.usage_total_usd or 0.0
 
-    path = raw_dir / datetime.now(UTC).strftime("%Y-%m-%d") / f"{key}_{run.id}.json"
+    path = (raw_dir or RAW_DIR) / datetime.now(UTC).strftime("%Y-%m-%d") / f"{key}_{run.id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     record = {

@@ -1,0 +1,69 @@
+[
+ {
+  "id": "9000000001",
+  "username": "creator_01",
+  "fullName": "Nome creator_01",
+  "biography": "Bio di prova di creator_01 🍳 ricette fit",
+  "businessCategoryName": "Digital creator",
+  "followersCount": 4967,
+  "followsCount": 1550,
+  "postsCount": 801,
+  "externalUrl": null,
+  "isBusinessAccount": false,
+  "verified": false,
+  "private": false,
+  "latestPosts": [
+   {
+    "id": "9000000027",
+    "timestamp": "2026-12-01T21:44:14.000Z",
+    "isPinned": false
+   },
+   {
+    "id": "9000000000",
+    "timestamp": "2026-12-01T20:13:55.000Z",
+    "isPinned": false
+   },
+   {
+    "id": "9000000028",
+    "timestamp": "2026-12-01T18:51:29.000Z",
+    "isPinned": false
+   }
+  ]
+ },
+ {
+  "id": "9000000005",
+  "username": "creator_04",
+  "fullName": "Nome creator_04",
+  "biography": "Bio di prova di creator_04 🍳 ricette fit",
+  "businessCategoryName": "Personal blog",
+  "followersCount": 4141662,
+  "followsCount": 244,
+  "postsCount": 12348,
+  "externalUrl": "https://example.com/creator_04",
+  "isBusinessAccount": true,
+  "verified": true,
+  "private": false,
+  "latestPosts": [
+   {
+    "id": "9000000029",
+    "timestamp": "2026-12-02T09:38:41.000Z",
+    "isPinned": false
+   },
+   {
+    "id": "9000000030",
+    "timestamp": "2026-12-01T20:29:32.000Z",
+    "isPinned": false
+   },
+   {
+    "id": "9000000031",
+    "timestamp": "2026-12-01T11:25:55.000Z",
+    "isPinned": false
+   }
+  ]
+ },
+ {
+  "username": "creator_18",
+  "error": "not_found",
+  "errorDescription": "Profile not found"
+ }
+]
