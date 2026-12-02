@@ -3,7 +3,7 @@
 
 class FakeRun:
     """Da non contabilizzato si comporta come in M1: un evento in meno degli item, già
-    "accounted" e con un costo parziale diverso da zero (il caso che ingannava il primo controllo)."""
+    "accounted", con un costo parziale non nullo (il caso che ingannava il primo controllo)."""
 
     def __init__(self, run_id, status, cost, settled, n_items):
         self.id, self.status, self.default_dataset_id = run_id, status, run_id

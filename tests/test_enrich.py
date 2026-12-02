@@ -131,3 +131,20 @@ def test_cli_enrich_reports_unknown_handles(tmp_path, monkeypatch, no_dotenv):
     result = CliRunner().invoke(app, ["enrich", "--handles", str(handles), "--dry-run"])
     assert result.exit_code == 0, result.output
     assert "sconosciuto: non è tra i creator scoperti" in result.output
+
+
+def test_collab_post_belongs_to_the_requested_profile(conn, tmp_path):
+    collab = {
+        **POSTS[2],
+        "id": "777",
+        "ownerUsername": "brand_partner",
+        "inputUrl": "https://www.instagram.com/creator_01",
+        "coauthorProducers": [{"username": "creator_01"}],
+    }
+    posts.fetch(
+        conn, ACTORS, ["creator_01"], 40,
+        dry_run=False, client=FakeClient([*POSTS, collab]), raw_dir=tmp_path,
+    )  # fmt: skip
+    owner = conn.execute("SELECT c.handle FROM posts p JOIN creators c ON c.id = p.creator_id "
+                         "WHERE p.id = '777'").fetchone()  # fmt: skip
+    assert owner[0] == "creator_01"

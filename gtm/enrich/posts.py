@@ -79,21 +79,33 @@ def fetch(
             continue
         if not result.cost_settled:
             out.errors.append(f"costo non definitivo per il run {result.run_id}")
-        with_posts = set()
-        for item in result.items:
-            row = parse(item)
-            creator_id = ids.get((item.get("ownerUsername") or "").lower())
-            if row is None or creator_id is None:
-                continue
-            cols = ["creator_id", *row]
-            conn.execute(
-                f"INSERT INTO posts ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))}) "
-                "ON CONFLICT(id) DO UPDATE SET likes = excluded.likes, "
-                "comments = excluded.comments, views = excluded.views, "
-                "fetched_at = datetime('now')",
-                (creator_id, *row.values()),
-            )
-            with_posts.add(creator_id)
-        out.n_out += len(with_posts)
-        conn.commit()
+        out.n_out += ingest(conn, result.items, ids)
     return out
+
+
+def requested_handle(item: dict) -> str:
+    """Il profilo da cui arriva il post. Nei post in collab `ownerUsername` è l'altro account
+    (verificato in M1: 56 post su 1933), quindi conta `inputUrl`."""
+    url = (item.get("inputUrl") or "").rstrip("/")
+    return (url.rsplit("/", 1)[-1] if url else item.get("ownerUsername") or "").lower()
+
+
+def ingest(conn: sqlite3.Connection, items: list[dict], ids: dict[str, int]) -> int:
+    """Salva i post (upsert) dei creator in `ids` (handle → id). Ritorna quanti creator ne hanno."""
+    with_posts = set()
+    for item in items:
+        row = parse(item)
+        creator_id = ids.get(requested_handle(item))
+        if row is None or creator_id is None:
+            continue
+        cols = ["creator_id", *row]
+        conn.execute(
+            f"INSERT INTO posts ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))}) "
+            "ON CONFLICT(id) DO UPDATE SET likes = excluded.likes, "
+            "comments = excluded.comments, views = excluded.views, "
+            "fetched_at = datetime('now')",
+            (creator_id, *row.values()),
+        )
+        with_posts.add(creator_id)
+    conn.commit()
+    return len(with_posts)
