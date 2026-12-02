@@ -128,7 +128,30 @@ Matteo ha chiesto di provare un actor Apify per Linktree. Scelto `memo23/biolink
 - **Email trovate:** 0 su 4. Nessun link "Management": su queste pagine il buco non nascondeva agenzie.
 - **Utile per M4:** i titoli dei link riportano i codici sconto dei brand (Prozis, Women's Best, KoRo, Tsunami…). È un segnale diretto di `competitor_promos` e `accepts_collabs`.
 
+**Integrato in `enrich`** (approvato da Matteo):
+- le pagine del link in bio che rispondono 403 passano all'actor in un'unica chiamata per run, nello stesso formato di `link_page`;
+- le 4 pagine della sonda sono state ricaricate dal dump senza ripagarle;
+- test sul fixture ricavato dal dump reale.
+
+## Sonda email del pulsante contatti (2026-12-02)
+
+Actor `memo23/instagram-email-phone-scraper`. Dichiara "senza login né cookie" e in input non chiede credenziali Instagram, quindi rispetta la regola 2. Configurato con le email dei brand linkati spente (`includeThirdPartyContacts: false`). Eseguito sui 29 creator arrivati all'agency check: i 24 `unknown` più i 5 `independent` come controllo.
+
+- **Costo:** 0,153 USD (0,002 a profilo + 0,005 per contatto trovato).
+- **Controllo:** email trovata per 5 `independent` su 5, sempre identica alla nostra. Paese uguale al nostro in 25 casi su 29.
+- **Sui 24 `unknown`:** 11 hanno un'email, quasi sempre dal pulsante contatti.
+  - 9 sono su provider personale e 1 sul dominio del creator: passerebbero a `independent`.
+  - **1 è su `jiffyagency.com`**, che in homepage si dichiara "agenzia di creator specializzata in Content Production e **Talent Management**": con la classificazione LLM il creator verrebbe escluso, correttamente. Jiffy non era nella lista delle agenzie: ora è tra quelle da controllare a mano, perché il roster non è leggibile.
+  - 13 restano senza email.
+- **Effetto atteso:** `unknown` dall'83% a circa il 45%, e un'agenzia trovata che altrimenti sarebbe passata come "da verificare".
+- **Costo a regime:** circa 0,005 USD a creator arricchito, quindi circa 8 USD al mese ai volumi della spec.
+- **Per M6:** l'actor ha anche un'opzione per trovare profili "simili" a un creator.
+
 ## Domande aperte
 
-1. **Linktree.** La sonda funziona. Propongo di integrarlo in `enrich`: le pagine che rispondono 403 passano in un'unica chiamata all'actor e il risultato finisce in `link_page` nello stesso formato.
-2. **Email del pulsante contatti.** `memo23/instagram-email-phone-scraper` dichiara di leggere senza login il pulsante contatti di Instagram, la bio e il link in bio (2 USD ogni 1.000 profili + 5 USD ogni 1.000 contatti). È la causa principale dell'83% di `unknown`. Propongo una sonda sui 24 `unknown` (circa 0,15 USD) per vedere quante email porta e verificare che rispetti la regola 2.
+1. **Email del pulsante contatti.** Propongo di integrare l'actor in `enrich`:
+   - l'email del pulsante finisce in `creators.business_email`, il campo previsto dalla spec e finora vuoto;
+   - l'agency check la usa come le altre email.
+
+   Per i 29 già controllati serve un modo di rifare il check. È la stessa transizione "ricontrollo agenzia" già prevista in M3: la anticipo qui?
+2. **Chiave Anthropic.** Il primo dominio di agenzia vero (`jiffyagency.com`) richiede l'LLM per essere confermato: serve `ANTHROPIC_API_KEY` in `.env`.

@@ -227,3 +227,49 @@ def test_cli_enrich_dry_run(tmp_path, monkeypatch, no_dotenv):
     assert result.exit_code == 0, result.output
     assert "sconosciuto: non è tra i creator scoperti" in result.output
     assert CliRunner().invoke(app, ["enrich", "--dry-run"]).exit_code == 0
+
+
+# --- link in bio bloccati (403) → actor ---
+
+LINKTREE_ITEMS = json.loads((FIXTURES / "linktree.json").read_text())  # dal dump reale di M2
+
+
+def http_blocking():
+    """Come Linktree in M2: 403 a qualunque richiesta."""
+    return httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(403)))
+
+
+def test_blocked_link_page_is_read_through_the_actor(conn, tmp_path):
+    url = "https://linktr.ee/Creator_01/?utm_source=ig"  # maiuscole e query come nei profili veri
+    prefiltered(conn, "creator_01", url)
+    client = FakeClient(responder=lambda actor, run_input: (
+        LINKTREE_ITEMS if "biolink" in actor else POSTS))  # fmt: skip
+
+    enrich(conn, CFG, run_id=None, http=http_blocking(), client=client, raw_dir=tmp_path)
+
+    linktree_calls = [kw for actor, kw in client.calls if "biolink" in actor]
+    assert [kw["run_input"]["profileUrls"] for kw in linktree_calls] == [[url]]
+    page = json.loads(creator(conn, "creator_01")["link_page"])
+    assert page["via"] == "actor" and "error" not in page
+    assert page["emails"] == ["collab.creator01@gmail.com"]  # help@linktr.ee è un dominio generico
+    assert {"url": "https://eu.womensbest.com/link2", "text": "Women's Best | -10% CODICE"} in page[
+        "links"
+    ]
+    assert creator(conn, "creator_01")["status"] == "enriched"
+
+
+def test_actor_is_not_called_when_nothing_is_blocked(conn, tmp_path):
+    prefiltered(conn, "creator_01", "https://linktr.ee/creator_01")
+    client = FakeClient(responder=responder)
+    enrich(conn, CFG, run_id=None, http=http_serving({"https://linktr.ee/creator_01": LINKTREE}),
+           client=client, raw_dir=tmp_path)  # fmt: skip
+    assert not [actor for actor, _ in client.calls if "biolink" in actor]
+
+
+def test_failed_actor_keeps_the_403_and_reports_it(conn, tmp_path):
+    prefiltered(conn, "creator_01", "https://linktr.ee/creator_01")
+    client = FakeClient(responder=lambda actor, run_input: [] if "biolink" in actor else POSTS)
+    out = enrich(conn, CFG, run_id=None, http=http_blocking(), client=client, raw_dir=tmp_path)
+    page = json.loads(creator(conn, "creator_01")["link_page"])
+    assert "403" in page["error"]
+    assert "link in bio non letto dall'actor: https://linktr.ee/creator_01" in out.errors

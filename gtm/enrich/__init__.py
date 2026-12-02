@@ -66,11 +66,22 @@ def enrich(
             (h,),
         )
     ]
+    generic = cfg.agency.generic_domains
     if dry_run:
+        fallback = actors[bio_crawler.ACTOR]
         out.plan.append(f"link in bio da leggere: {len(pending)} (gratis)")
+        out.plan.append(
+            f"se bloccati (403): {fallback.id}, ~{fallback.price_per_item_usd} USD l'uno"
+        )
         return out
+    pages = {r["id"]: bio_crawler.crawl(http, r["external_url"], generic) for r in pending}
+    blocked = [r["external_url"] for r in pending if bio_crawler.is_blocked(pages[r["id"]])]
+    rescued, via = bio_crawler.via_actor(blocked, actors, generic, dry_run=False,
+                                         client=client, raw_dir=raw_dir)  # fmt: skip
+    out.apify_cost_usd += via.apify_cost_usd
+    out.errors += via.errors
     for r in pending:
-        page = bio_crawler.crawl(http, r["external_url"], cfg.agency.generic_domains)
+        page = rescued.get(r["external_url"], pages[r["id"]])
         conn.execute(
             "UPDATE creators SET link_page = ? WHERE id = ?",
             (json.dumps(page, ensure_ascii=False), r["id"]),

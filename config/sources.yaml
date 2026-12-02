@@ -63,6 +63,14 @@ apify:
       timeout_secs: 300
       input: {scrapeEmails: true, scrapePhones: false, scrapeSocials: true, followLinkPages: false, compact: true}
       price_per_item_usd: 0.005  # 0,003 a pagina + 0,002 per email trovata (+0,005 per run)
+    contacts:  # pulsante contatti, bio e link in bio di un profilo; senza login né cookie
+      id: memo23/instagram-email-phone-scraper
+      max_items: 50
+      max_total_charge_usd: 0.5
+      timeout_secs: 600
+      # niente email dei brand linkati dal Linktree; niente scansione dei post
+      input: {scrapeLinkInBio: true, maxChildLinks: 3, includeThirdPartyContacts: false, searchContactsInPosts: false}
+      price_per_item_usd: 0.007  # 0,002 a profilo + 0,005 per contatto trovato
     comments:
       id: apify/instagram-comment-scraper
       max_items: 200
