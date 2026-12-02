@@ -98,8 +98,8 @@ Calcolato dal codice, pesi in `scoring.yaml`. Proposta iniziale (100 punti):
 | ha promosso un concorrente (bonus scalato per recenza; >6 mesi pieno, <2 mesi dimezzato per rischio esclusiva) | 15 |
 | accepts_collabs | 10 |
 | format_fit | 10 |
-| qualità commenti (solo shortlist) | 5 |
-| Penalità: brand_safety rischio | escluso |
+| qualità commenti (solo shortlist: riordina dentro la shortlist, il taglio usa lo score senza questa voce) | 5 |
+| Penalità: brand_safety rischio | fuori shortlist (`parked`, con motivo) |
 | Penalità: sponsorizzati vs organici < 0,5 | −10 |
 | Penalità: quota sponsorizzati > 40% | −10 |
 
@@ -126,13 +126,13 @@ Su mobile l'attribuzione link → store è debole (iOS), quindi il **codice è l
 
 ## 12. Dati
 SQLite (sotto i 10k creator basta), tabelle:
-`creators`, `source_hits`, `source_cursors`, `posts`, `comments_sample`, `snapshots`, `agency_roster`, `domains`, `scores` (con versione pesi/prompt), `outreach`, `codes`, `conversions` (import dal backend), `runs`.
+`creators`, `source_hits`, `source_cursors`, `posts`, `comments_sample`, `snapshots`, `agency_roster`, `domains`, `classifications` (output LLM: riclassificare costa, ricalcolare lo score no), `scores` (con versione pesi/prompt), `outreach`, `codes`, `conversions` (import dal backend), `runs`, `status_transitions` (il DB rifiuta le transizioni di status non previste).
 
 Minimizzazione GDPR: gli esclusi restano solo con handle, motivo e data (servono per non riscaricarli) e vengono cancellati dopo 6 mesi; post e commenti dei creator non in shortlist si cancellano dopo 30 giorni. Informativa al primo contatto (art. 14) e legittimo interesse documentato. Da verificare con un legale.
 
 ## 13. Esecuzione
-- CLI Python: `gtm discover|prefilter|enrich|agency|metrics|classify|score|sync|report --limit N --dry-run`.
-- Primo mese: lanciato a mano, settimanale. Poi cron (GitHub Actions o simile).
+- CLI Python: `gtm discover|prefilter|enrich|agency|metrics|classify|score|draft|sync|report|purge|roster --limit N --dry-run`.
+- Si lancia sempre a mano, in locale sul Mac, quando lo decide Matteo: nessuna esecuzione programmata.
 - Costi: Apify fa pagare a risultato. L'imbuto (discovery larga → enrich solo sui pre-filtrati → commenti solo sulla shortlist) tiene il costo mensile basso; i prezzi dei singoli actor vanno verificati sullo store Apify con il run di prova.
 
 ## 14. Contratto e brief per il creator (fuori dalla pipeline, ma bloccanti)
