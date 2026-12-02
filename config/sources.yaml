@@ -1,17 +1,17 @@
 # Fonti della discovery (spec §3) e limiti di ogni actor Apify (CLAUDE.md, regola 3).
 
-# Run di prova M1: 3 hashtag. Gli altri si riattivano dopo il report di M1.
+# Solo italiano non condiviso con altre lingue (M1: #mealprep è internazionale,
+# #deficitcalorico è identico allo spagnolo e porta Spagna e America Latina).
 hashtags:
   - ricettefit
-  - mealprep
-  - deficitcalorico
-  # - ricetteproteiche
-  # - colazionefit
-  # - dietaflessibile
-  # - nutrizione
+  - ricetteproteiche
+  - colazionefit
+  - dietaflessibile
+  - nutrizione
 
 # Handle Instagram dei brand: si interrogano i post che li taggano/menzionano.
-# Verificato in M1: esistono solo gli account globali (nessun yazio_it / myfitnesspal_it).
+# Verificato in M1: esistono solo gli account globali (nessun yazio_it / myfitnesspal_it)
+# e i loro tag sono quasi tutti stranieri: restano, filtrati per lingua della caption (M2).
 # Un brand senza handle non viene interrogato.
 competitors:
   - {brand: Yazio, handles: [yazio]}

@@ -154,3 +154,16 @@ La resa italiana pesa più del prezzo. Con hashtag misti, 1 creator su 12 supera
    - Per i concorrenti: tenerli solo con il filtro lingua, oppure sospenderli finché non si trova un segnale italiano.
 4. **Prefilter con scrape del profilo**, come descritto sopra. Va bene? La sezione about (paese) si tiene? Costa +0,006 USD a profilo, circa +30 USD al mese, ed è l'unico segnale diretto di paese.
 5. **Leve di costo:** 40 o 24 post per creator? 200 o 50 commenti per la shortlist?
+
+## Decisioni (2026-12-02)
+
+Matteo ha accettato tutte le proposte. Spec, CLAUDE.md, milestone e config sono aggiornati di conseguenza.
+
+1. **Email business** = quella trovata in bio o nel link in bio, con le regole di dominio della spec.
+2. **Related profiles (M6)**: espansione da coautori delle collab, account taggati e account menzionati. Niente actor dedicato.
+3. **Discovery**:
+   - restano solo gli hashtag in italiano non condiviso (`ricettefit`, `ricetteproteiche`, `colazionefit`, `dietaflessibile`, `nutrizione`);
+   - filtro lingua gratuito sulla caption in M2;
+   - i concorrenti restano, filtrati per lingua.
+4. **Prefilter** con scrape del profilo e sezione about (paese).
+5. **Leve di costo**: 24 post per creator, 50 commenti per la shortlist. Stima: ~135 USD al mese, ~165 con l'about.

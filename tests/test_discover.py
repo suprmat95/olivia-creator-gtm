@@ -7,12 +7,28 @@ from typer.testing import CliRunner
 
 from gtm import apify, config, db, sources
 from gtm.cli import app
+from gtm.config import Competitor
 
 FIXTURES = Path(__file__).parent / "fixtures"
 HASHTAG = json.loads((FIXTURES / "hashtag.json").read_text())  # 5 post, 5 autori
 TAGGED = json.loads((FIXTURES / "tagged.json").read_text())  # 5 post, 3 autori
 
-CFG = config.load()  # M1: 3 hashtag + 2 brand (yazio, myfitnesspal)
+# Fonti fisse per i test, indipendenti da config/sources.yaml: 3 hashtag + 2 brand.
+_real = config.load()
+CFG = _real.model_copy(
+    update={
+        "sources": _real.sources.model_copy(
+            update={
+                "hashtags": ["ricettefit", "ricetteproteiche", "colazionefit"],
+                "competitors": [
+                    Competitor(brand="Yazio", handles=["yazio"]),
+                    Competitor(brand="MyFitnessPal", handles=["myfitnesspal"]),
+                    Competitor(brand="Fastic", handles=[]),
+                ],
+            }
+        )
+    }
+)
 N_QUERIES = 5
 
 
@@ -95,6 +111,7 @@ def test_failed_query_is_reported_and_retried_next_time(conn, tmp_path):
 
 def test_cli_writes_a_runs_row(tmp_path, monkeypatch, no_dotenv):
     client = FakeClient(responder=responder, cost=0.01)
+    monkeypatch.setattr(config, "load", lambda: CFG)
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "leads.db")
     monkeypatch.setattr(apify, "RAW_DIR", tmp_path / "raw")
     monkeypatch.setattr(apify, "ApifyClient", lambda token: client)
@@ -112,6 +129,7 @@ def test_cli_writes_a_runs_row(tmp_path, monkeypatch, no_dotenv):
 
 
 def test_cli_dry_run_does_not_create_the_db(tmp_path, monkeypatch, no_dotenv):
+    monkeypatch.setattr(config, "load", lambda: CFG)
     monkeypatch.setattr(db, "DB_PATH", tmp_path / "leads.db")
     result = CliRunner().invoke(app, ["discover", "--dry-run"])
     assert result.exit_code == 0, result.output

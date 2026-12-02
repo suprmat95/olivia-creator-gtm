@@ -69,7 +69,7 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 - Non scava verso i post più vecchi (M6).
 - Tetto di spesa della prova: 10 USD (speso 6,09 USD).
 
-**Esito (2026-12-02).** Vedi `docs/reports/m1-run-di-prova.md`. Il report risponde anche alla domanda sul prefilter: serve uno scrape del profilo prima del prefilter. Restano 5 domande aperte da chiudere prima di M2.
+**Esito (2026-12-02).** Vedi `docs/reports/m1-run-di-prova.md`. Il report risponde anche alla domanda sul prefilter: serve uno scrape del profilo prima del prefilter. Le 5 domande aperte sono chiuse: vedi "Decisioni" nel report.
 
 ---
 
@@ -79,14 +79,21 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 
 **Obiettivo.** Implementare `discovered → prefiltered | excluded`, `prefiltered → enriched` e `enriched → agency_checked | excluded`. Ogni creator riceve un `agency_status` con evidenza. L'esclusione richiede un segnale forte.
 
+**Decisioni da M1** (`docs/reports/m1-run-di-prova.md`):
+- `discover` scarta gratis gli autori con caption non italiana.
+- `prefilter` scarica il profilo con la sezione about (paese).
+- `enrich` scarica solo i post (24, `detailedData`) e fa il crawl del link in bio.
+- L'"email business" è quella trovata in bio o nel link in bio.
+
 **File/moduli.**
-- `gtm/prefilter.py`: follower 4k–120k, lingua italiana (bio + caption), ultimo post ≤ 30 giorni, roster, segnale forte in bio
+- `gtm/sources/__init__.py`: filtro lingua sulla caption del post di discovery (`langdetect`)
+- `gtm/prefilter.py`: scrape del profilo (con about), poi follower 4k–120k, Italia (paese, o lingua di bio + `latestPosts`), ultimo post ≤ 30 giorni, roster, segnale forte in bio
 - `gtm/agency/bio_rules.py`, `check.py`
 - `gtm/agency/roster.py`: legge le pagine roster elencate in `agency.yaml` e scrive `agency_roster`
 - `gtm/agency/domains.py`: crawl della homepage + LLM, risultato in cache in `domains`
 - `gtm/agency/linkinbio.py`
-- `gtm/enrich/bio_crawler.py`: Linktree o sito del link in bio
-- `gtm/cli.py`: `prefilter`, `enrich` (ora sui `prefiltered`), `agency`, `roster`
+- `gtm/enrich/bio_crawler.py`: Linktree o sito del link in bio, anche per trovare l'email
+- `gtm/cli.py`: `prefilter`, `enrich` (ora sui `prefiltered`, solo post + link in bio; `--handles` resta per i controlli a mano), `agency`, `roster`
 - `config/filters.yaml`, `config/agency.yaml`, `config/llm.yaml`, `config/prompts/domain_v1.md`
 - dipendenze: `httpx`, `selectolax`, `langdetect`, `anthropic`
 - minimizzazione degli esclusi: restano solo handle, motivo, evidenza e data; i loro post si cancellano
@@ -151,7 +158,7 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 - `gtm/classify/llm.py` e `config/prompts/classify_v1.md`: `niche_fit`, `topics`, `brand_safety`, `competitor_promos`, `accepts_collabs`, `format_fit`, ognuno con `post_id` ed estratto
 - validazione pydantic dell'output: un estratto che non si trova nell'input (confronto che ignora maiuscole e accenti) rende il campo non provato
 - `gtm/score.py` e `config/scoring.yaml`: pesi, penalità, recenza delle promo dei concorrenti, ER normalizzato per fascia di follower, taglio della shortlist
-- `gtm/enrich/comments.py`: circa 200 commenti per ogni creator in shortlist, salvati in `comments_sample` solo come aggregati
+- `gtm/enrich/comments.py`: circa 50 commenti per ogni creator in shortlist (decisione M1, per costo), salvati in `comments_sample` solo come aggregati
 - `scores` salva la versione di config e prompt; `runs` salva il costo LLM
 
 **Test richiesti.**
@@ -209,8 +216,8 @@ La classificazione gira con chiamate reali; il suo output viene salvato come fix
 **File/moduli.**
 - `gtm/sources/hashtag.py`: cursore in `source_cursors`
 - `gtm/sources/related.py`, con tre fonti:
-  - related profiles, se M1 li conferma affidabili, altrimenti un actor dedicato da scegliere;
-  - account taggati nelle collaborazioni;
+  - coautori delle collab (`coauthorProducers`): il profile scraper non dà i related profiles (M1), niente actor dedicato;
+  - account taggati e menzionati nei post;
   - commentatori ricorrenti che sono a loro volta creator.
 - `report`: rendimento per fonte (`source_hits` → shortlist → attivi)
 
