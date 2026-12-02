@@ -2,11 +2,15 @@
 
 
 class FakeRun:
-    def __init__(self, run_id, status, cost, settled):
+    """Da non contabilizzato si comporta come in M1: un evento in meno degli item, già
+    "accounted" e con un costo parziale diverso da zero (il caso che ingannava il primo controllo)."""
+
+    def __init__(self, run_id, status, cost, settled, n_items):
         self.id, self.status, self.default_dataset_id = run_id, status, run_id
-        self.charged_event_counts = {"result": 1}
-        self.accounted_charged_event_counts = {"result": 1 if settled else 0}
-        self.usage_total_usd = cost if settled else 0.0
+        events = n_items if settled else max(n_items - 1, 0)
+        self.charged_event_counts = {"result": events, "add-on": events}
+        self.accounted_charged_event_counts = dict(self.charged_event_counts)
+        self.usage_total_usd = cost if settled else cost * 0.9
 
     def model_dump(self, **_):
         return {"id": self.id, "status": self.status}
@@ -31,8 +35,9 @@ class FakeClient:
     def call(self, **kwargs):
         self.calls.append((self._actor_id, kwargs))
         run_id = f"run{len(self.calls)}"
-        self._datasets[run_id] = self._responder(self._actor_id, kwargs["run_input"])
-        return FakeRun(run_id, self.status, self.cost, settled=self.settle_after == 0)
+        items = self._responder(self._actor_id, kwargs["run_input"])[: kwargs["max_items"]]
+        self._datasets[run_id] = items
+        return self._run(run_id, settled=self.settle_after == 0)
 
     def dataset(self, dataset_id):
         self._dataset_id = dataset_id
@@ -47,4 +52,7 @@ class FakeClient:
 
     def get(self):
         self.reads += 1
-        return FakeRun(self._run_id, self.status, self.cost, self.reads >= self.settle_after)
+        return self._run(self._run_id, settled=self.reads >= self.settle_after)
+
+    def _run(self, run_id, settled):
+        return FakeRun(run_id, self.status, self.cost, settled, len(self._datasets[run_id]))

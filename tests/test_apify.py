@@ -132,5 +132,6 @@ def test_cost_is_read_once_apify_has_accounted_it(tmp_path):
 
 
 def test_unsettled_cost_is_flagged(tmp_path):
-    result = run(FakeClient([{"id": "p1"}], settle_after=99), tmp_path)
-    assert (result.cost_usd, result.cost_settled) == (0.0, False)
+    result = run(FakeClient([{"id": "p1"}, {"id": "p2"}], cost=0.12, settle_after=99), tmp_path)
+    assert result.cost_settled is False
+    assert result.cost_usd < 0.12  # parziale: non tutti gli eventi erano contabilizzati

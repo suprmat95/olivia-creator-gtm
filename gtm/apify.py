@@ -101,14 +101,18 @@ def run_actor(
 
 
 def _settle(client: ApifyClient, run, n_items: int):
-    """Rilegge il run finché Apify ha contabilizzato le charge (usage_total_usd è 0 fino ad allora).
+    """Rilegge il run finché Apify ha addebitato e contabilizzato un evento per item.
 
-    Verificato in M1: a fine run usage_total_usd vale 0; pochi secondi dopo coincide con la billing.
+    Verificato in M1 sulla billing: a fine run le charge arrivano a rate (es. 90 eventi su 100 item)
+    e usage_total_usd segue solo quelle contabilizzate. Si addebitano anche gli item di errore
+    (profili non trovati, pagine private), quindi l'evento principale arriva a n_items.
     """
-    # ponytail: euristica "item > 0 ⇒ costo > 0", vera per gli actor pay-per-event che usiamo
+    # ponytail: "evento principale = il conteggio più alto", vero per gli actor in config;
+    # un actor che addebita meno eventi degli item resta "non definitivo" dopo SETTLE_TRIES
     for _ in range(SETTLE_TRIES):
-        accounted = run.accounted_charged_event_counts == run.charged_event_counts
-        if n_items == 0 or (run.usage_total_usd and accounted):
+        charged = run.charged_event_counts or {}
+        accounted = run.accounted_charged_event_counts == charged
+        if n_items == 0 or (accounted and max(charged.values(), default=0) >= n_items):
             return run, True
         time.sleep(SETTLE_WAIT_SECS)
         run = client.run(run.id).get()
