@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
+from fake_apify import FakeClient
 
 from gtm import apify
 from gtm.config import Actor
@@ -14,6 +15,7 @@ ACTORS = {
         max_items=100,
         max_total_charge_usd=1.5,
         timeout_secs=600,
+        input={"resultsType": "posts", "hashtags": ["da-config"]},
     ),
     "priced": Actor(
         id="apify/x",
@@ -23,40 +25,6 @@ ACTORS = {
         price_per_item_usd=0.002,
     ),
 }
-
-
-class FakeRun:
-    def __init__(self, status):
-        self.id, self.status, self.default_dataset_id, self.usage_total_usd = (
-            "run1",
-            status,
-            "ds1",
-            0.12,
-        )
-
-    def model_dump(self, **_):
-        return {"id": self.id, "status": self.status}
-
-
-class FakeClient:
-    """Registra le chiamate al posto di Apify."""
-
-    def __init__(self, items=(), status="SUCCEEDED"):
-        self.items, self.status, self.calls = list(items), status, []
-
-    def actor(self, actor_id):
-        self._actor_id = actor_id
-        return self
-
-    def call(self, **kwargs):
-        self.calls.append((self._actor_id, kwargs))
-        return FakeRun(self.status)
-
-    def dataset(self, dataset_id):
-        return self
-
-    def iterate_items(self, limit):
-        return iter(self.items[:limit])
 
 
 def run(client, tmp_path, **kwargs):
@@ -99,7 +67,7 @@ def test_raw_dataset_is_saved_before_returning(tmp_path):
     assert result.items == items and result.run_id == "run1" and result.cost_usd == 0.12
     saved = json.loads(Path(result.raw_path).read_text())
     assert saved["items"] == items
-    assert saved["input"] == {"hashtags": ["ricettefit"]}
+    assert saved["input"] == {"resultsType": "posts", "hashtags": ["ricettefit"]}
     assert saved["limits"]["max_items"] == 100
     assert result.raw_path.parent.parent == tmp_path
     assert not list(tmp_path.rglob("*.tmp"))
@@ -148,3 +116,21 @@ def test_only_the_wrapper_imports_apify_client():
         if p.name != "apify.py" and "apify_client" in p.read_text()
     ]
     assert offenders == []
+
+
+def test_config_input_is_merged_and_call_input_wins(tmp_path):
+    client = FakeClient()
+    run(client, tmp_path)
+    assert client.calls[0][1]["run_input"] == {"resultsType": "posts", "hashtags": ["ricettefit"]}
+
+
+def test_cost_is_read_once_apify_has_accounted_it(tmp_path):
+    client = FakeClient([{"id": "p1"}], cost=0.0115, settle_after=2)
+    result = run(client, tmp_path)
+    assert (result.cost_usd, result.cost_settled, client.reads) == (0.0115, True, 2)
+    assert json.loads(result.raw_path.read_text())["cost_usd"] == 0.0115
+
+
+def test_unsettled_cost_is_flagged(tmp_path):
+    result = run(FakeClient([{"id": "p1"}], settle_after=99), tmp_path)
+    assert (result.cost_usd, result.cost_settled) == (0.0, False)

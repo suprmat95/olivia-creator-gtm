@@ -8,6 +8,7 @@
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -22,6 +23,10 @@ RAW_DIR = ROOT / "data" / "raw"
 # Un run scaduto o interrotto ha già prodotto (e fatto pagare) degli item: si salvano e si usano.
 USABLE_STATUSES = {"SUCCEEDED", "TIMED-OUT", "ABORTED"}
 
+# Le charge pay-per-event si contabilizzano qualche secondo dopo la fine del run (verificato in M1).
+SETTLE_TRIES = 10
+SETTLE_WAIT_SECS = 3.0
+
 
 @dataclass(frozen=True)
 class Result:
@@ -29,6 +34,7 @@ class Result:
     run_id: str | None
     cost_usd: float  # in dry-run è la stima
     raw_path: Path | None
+    cost_settled: bool = True  # False: costo letto prima che Apify finisse di contabilizzarlo
 
 
 def run_actor(
@@ -55,6 +61,7 @@ def run_actor(
         return Result([], None, estimate, None)
 
     client = client or ApifyClient(_token())
+    run_input = {**actor.input, **run_input}
     run = client.actor(actor.id).call(
         run_input=run_input,
         max_items=limit,
@@ -66,8 +73,7 @@ def run_actor(
         raise RuntimeError(f"nessun run restituito da {actor.id}")
 
     items = list(client.dataset(run.default_dataset_id).iterate_items(limit=limit))
-    # ponytail: usage_total_usd copre l'uso della piattaforma; quale campo dà il costo reale
-    # degli actor a risultato/evento lo verifico in M1 contro la billing console.
+    run, settled = _settle(client, run, len(items))
     cost = run.usage_total_usd or 0.0
 
     path = raw_dir / datetime.now(UTC).strftime("%Y-%m-%d") / f"{key}_{run.id}.json"
@@ -81,6 +87,8 @@ def run_actor(
             "max_total_charge_usd": actor.max_total_charge_usd,
             "timeout_secs": actor.timeout_secs,
         },
+        "cost_usd": cost,
+        "cost_settled": settled,
         "run": run.model_dump(mode="json", by_alias=True),
         "items": items,
     }
@@ -89,7 +97,22 @@ def run_actor(
 
     if run.status not in USABLE_STATUSES:
         raise RuntimeError(f"run {run.id} di {actor.id} finito in {run.status}; grezzo in {path}")
-    return Result(items, run.id, cost, path)
+    return Result(items, run.id, cost, path, settled)
+
+
+def _settle(client: ApifyClient, run, n_items: int):
+    """Rilegge il run finché Apify ha contabilizzato le charge (usage_total_usd è 0 fino ad allora).
+
+    Verificato in M1: a fine run usage_total_usd vale 0; pochi secondi dopo coincide con la billing.
+    """
+    # ponytail: euristica "item > 0 ⇒ costo > 0", vera per gli actor pay-per-event che usiamo
+    for _ in range(SETTLE_TRIES):
+        accounted = run.accounted_charged_event_counts == run.charged_event_counts
+        if n_items == 0 or (run.usage_total_usd and accounted):
+            return run, True
+        time.sleep(SETTLE_WAIT_SECS)
+        run = client.run(run.id).get()
+    return run, False
 
 
 def _token() -> str:
