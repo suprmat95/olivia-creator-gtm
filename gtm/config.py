@@ -23,6 +23,7 @@ class Actor(Strict):
     max_total_charge_usd: PositiveFloat
     timeout_secs: PositiveInt
     memory_mbytes: PositiveInt | None = None
+    input: dict = {}  # opzioni fisse dell'actor, unite all'input della chiamata
     price_per_item_usd: float | None = Field(default=None, ge=0)
 
 

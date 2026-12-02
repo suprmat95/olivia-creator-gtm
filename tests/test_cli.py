@@ -9,6 +9,7 @@ STAGES = [
 ]  # fmt: skip
 
 runner = CliRunner()
+pytestmark = pytest.mark.usefixtures("no_dotenv")
 
 
 def test_help_lists_every_stage():
@@ -18,7 +19,7 @@ def test_help_lists_every_stage():
         assert stage in result.output
 
 
-@pytest.mark.parametrize("stage", STAGES)
+@pytest.mark.parametrize("stage", sorted(PENDING))
 def test_pending_stage_accepts_options_and_says_so(stage):
     result = runner.invoke(app, [stage, "--limit", "5", "--dry-run"])
     assert result.exit_code == 1

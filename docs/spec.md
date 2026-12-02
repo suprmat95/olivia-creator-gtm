@@ -33,17 +33,25 @@ Ogni stage è **idempotente**: lavora sulle righe nello status di ingresso, le f
 
 ## 3. Discovery (Apify)
 Fonti, in ordine di valore:
-1. **Creator che hanno già sponsorizzato concorrenti** (Yazio, MyFitnessPal, Lifesum, Fastic, ecc.): post con tag o menzione del brand + caption con "codice", "sconto", `#adv`. Actor: hashtag scraper e scraper dei post taggati del brand. Si registrano brand e data dell'ultima collaborazione (indizio di possibile esclusiva in corso).
-2. **Hashtag italiani di nicchia**: `#ricettefit`, `#mealprep`, `#deficitcalorico`, `#ricetteproteiche`, `#colazionefit`, `#dietaflessibile`, `#nutrizione`… Lista in `sources.yaml`, con cursore per hashtag per scavare verso i post più vecchi invece di ricaricare sempre gli stessi recenti.
-3. **Espansione da somiglianza**: dai creator in shortlist o attivi → profili correlati, account taggati nelle collaborazioni, commentatori ricorrenti che sono anch'essi creator. Il campo "related profiles" dei profile scraper non è sempre affidabile: va verificato con un run di prova, ed eventualmente si usa un actor dedicato.
+1. **Creator che hanno già sponsorizzato concorrenti** (Yazio, MyFitnessPal, Lifesum, Fastic, ecc.): post con tag o menzione del brand + caption con "codice", "sconto", `#adv`. Actor: Mentions Scraper (post che taggano o menzionano il brand). Si registrano brand e data dell'ultima collaborazione (indizio di possibile esclusiva in corso). Esistono solo gli account globali dei brand e i loro tag sono quasi tutti stranieri (M1): si tengono, ma passano dal filtro lingua sulla caption.
+2. **Hashtag italiani di nicchia**, solo in **italiano non condiviso con altre lingue**: `#ricettefit`, `#ricetteproteiche`, `#colazionefit`, `#dietaflessibile`, `#nutrizione`… Tolti dopo M1: `#mealprep` (internazionale) e `#deficitcalorico` (identico allo spagnolo). Lista in `sources.yaml`, con cursore per hashtag per scavare verso i post più vecchi invece di ricaricare sempre gli stessi recenti.
+3. **Espansione da somiglianza**: dai creator in shortlist o attivi → coautori delle collaborazioni, account taggati e menzionati nei post, commentatori ricorrenti che sono anch'essi creator. Il profile scraper non restituisce i "related profiles" (M1): niente actor dedicato.
+
+**Filtro lingua gratuito in discovery**: la caption del post di scoperta è già scaricata; se non è in italiano (`langdetect`) l'autore non diventa creator e il suo profilo non si paga.
 
 Ogni scoperta salva `source` e `query` in `source_hits`, così si misura quali fonti portano creator che poi convertono.
 
 Actor di partenza (da verificare con run di prova su 50 profili prima di scegliere): `apify/instagram-hashtag-scraper`, `apify/instagram-profile-scraper`, `apify/instagram-post-scraper` / `apify/instagram-scraper`, `apify/instagram-comment-scraper`. I dataset Apify si scaricano subito e si salvano nel DB.
 
-## 4. Pre-filtri (gratis o quasi, prima dell'enrich)
+**Verificato in M1** (`docs/reports/m1-run-di-prova.md`):
+- Actor in uso: hashtag-scraper, `apify/instagram-tagged-scraper` per i concorrenti (Mentions, senza login), profile-scraper, post-scraper con `detailedData`.
+- Nessuno restituisce l'**email business** o i **related profiles**.
+- Solo gli hashtag in italiano non condiviso con altre lingue portano creator italiani.
+
+## 4. Pre-filtri (prima dell'enrich)
+Hashtag e menzioni non danno follower né bio (M1): il prefilter scarica il **profilo con la sezione about** (paese; 8,30 USD ogni 1.000 profili) e filtra su quello.
 - follower 5k–100k (con un margine 4k–120k per la crescita);
-- lingua italiana (bio + caption, langdetect);
+- Italia: paese dichiarato nella sezione about; lingua italiana di bio + 12 `latestPosts` (langdetect) quando il paese non è dichiarato;
 - ultimo post ≤ 30 giorni;
 - **agenzia, primo passaggio**: handle presente nella blacklist dei roster delle agenzie, oppure regex sulla bio con segnale forte (§5).
 
@@ -54,7 +62,7 @@ Actor di partenza (da verificare con run di prova su 50 profili prima di sceglie
 | Segnale | Stage | Come |
 |---|---|---|
 | Handle nel roster di un'agenzia | prefilter | scrape periodico (mensile) delle pagine roster delle agenzie talent italiane → tabella `agency_roster`. La lista delle agenzie si costruisce con una ricerca iniziale e si aggiorna a mano |
-| Email business su dominio di agenzia | agency_check | tabella `domains` (dominio → classificazione). Dominio nuovo → crawl della homepage → LLM: "talent/influencer agency sì/no". Risultato in cache per sempre |
+| Email business su dominio di agenzia (l'actor non la restituisce, M1: si usa l'email trovata in bio o nel link in bio) | agency_check | tabella `domains` (dominio → classificazione). Dominio nuovo → crawl della homepage → LLM: "talent/influencer agency sì/no". Risultato in cache per sempre |
 | Bio con management + contatto o account esterno | prefilter | regex IT/EN (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`) seguita da email o @menzione non del creator |
 | Account menzionato in bio è un'agenzia | agency_check | scrape del profilo menzionato: categoria IG "Talent agent"/agenzia o bio che parla di roster/talent |
 | Link in bio verso management o form di agenzia | agency_check | crawler su Linktree/sito: link "Management", "Booking", form su dominio di agenzia |
@@ -66,16 +74,16 @@ Actor di partenza (da verificare con run di prova su 50 profili prima di sceglie
 **Ricontrollo**: a ogni nuovo snapshot, se cambiano bio, email o link esterno, si ripete agency_check prima dell'outreach.
 
 ## 6. Enrich + metriche (codice, niente LLM)
-Enrich: profilo (bio, follower, seguiti, categoria, email business, link esterno, verificato) + ultimi 40 post/reel (like, commenti, view, data, caption, tag, menzioni, flag sponsorizzazione) + crawler del link in bio.
+Enrich: ultimi 24 post/reel con `detailedData` (like, commenti, view, data, caption, tag, menzioni, flag sponsorizzazione) + crawler del link in bio (anche per trovare l'email). Il profilo è già letto dal prefilter. 24 post e non 40 per costo (M1: ~83 USD/mese invece di ~138).
 
 Metriche:
-- **ER mediano** (like+commenti)/follower sugli ultimi 40 post;
+- **ER mediano** (like+commenti)/follower sugli ultimi 24 post, solo quelli con like visibili (11% nascosti, M1);
 - **view mediane dei reel / follower**: l'indicatore più importante;
 - frequenza (post a settimana), giorni dall'ultimo post;
 - **sponsorizzati vs organici**: rapporto tra ER dei post `#adv` e ER degli organici (sotto ~0,5 = l'audience ignora le sponsorizzazioni);
 - quota di post sponsorizzati (troppi = audience satura);
 - crescita follower 30 giorni (da `snapshots`, disponibile dal secondo run);
-- **solo per la shortlist** (scrape commenti, ~200 commenti per creator): quota di commenti solo emoji o generici, commentatori ripetuti tra post (indizio di pod), quota di commenti in italiano (proxy dell'audience italiana).
+- **solo per la shortlist** (scrape commenti, ~50 commenti per creator: M1, ~23 USD/mese invece di ~92): quota di commenti solo emoji o generici, commentatori ripetuti tra post (indizio di pod), quota di commenti in italiano (proxy dell'audience italiana).
 
 ## 7. Classify (LLM su bio + caption)
 Una chiamata per creator con output JSON e citazione obbligatoria (ogni campo con `post_id` + estratto; un estratto che non è substring dell'input viene scartato):

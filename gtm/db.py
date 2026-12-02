@@ -4,7 +4,9 @@ La status machine la impone il DB: un trigger rifiuta ogni cambio di status che 
 sta in `status_transitions`. Una transizione nuova si aggiunge con una migrazione.
 """
 
+import json
 import sqlite3
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from gtm.config import ROOT
@@ -247,3 +249,55 @@ def advance(conn: sqlite3.Connection, creator_id: int, frm: str, to: str, **fiel
         (to, *fields.values(), creator_id, frm),
     )
     return cur.rowcount == 1
+
+
+def add_creator(
+    conn: sqlite3.Connection,
+    handle: str,
+    ig_user_id: str | None = None,
+    full_name: str | None = None,
+) -> tuple[int, bool]:
+    """Inserisce un creator `discovered` se non c'è (per handle o id IG). Ritorna (id, nuovo)."""
+    cur = conn.execute(
+        "INSERT INTO creators (handle, ig_user_id, full_name) VALUES (?, ?, ?) "
+        "ON CONFLICT DO NOTHING",
+        (handle.lower(), ig_user_id, full_name),
+    )
+    if cur.rowcount:
+        return cur.lastrowid, True
+    row = conn.execute(
+        "SELECT id FROM creators WHERE handle = ? OR ig_user_id = ?", (handle, ig_user_id)
+    ).fetchone()
+    return row[0], False
+
+
+@dataclass
+class Outcome:
+    """Esito di uno stage: finisce in una riga di `runs`. In dry-run `plan` dice cosa farebbe."""
+
+    n_in: int = 0
+    n_out: int = 0
+    apify_cost_usd: float = 0.0
+    errors: list[str] = field(default_factory=list)
+    plan: list[str] = field(default_factory=list)
+
+
+def start_run(conn: sqlite3.Connection, stage: str) -> int:
+    run_id = conn.execute("INSERT INTO runs (stage) VALUES (?)", (stage,)).lastrowid
+    conn.commit()
+    return run_id
+
+
+def finish_run(conn: sqlite3.Connection, run_id: int, outcome: Outcome) -> None:
+    conn.execute(
+        "UPDATE runs SET finished_at = datetime('now'), n_in = ?, n_out = ?, apify_cost_usd = ?, "
+        "errors = ? WHERE id = ?",
+        (
+            outcome.n_in,
+            outcome.n_out,
+            outcome.apify_cost_usd,
+            json.dumps(outcome.errors, ensure_ascii=False) if outcome.errors else None,
+            run_id,
+        ),
+    )
+    conn.commit()

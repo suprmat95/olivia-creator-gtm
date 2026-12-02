@@ -8,6 +8,7 @@
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -22,6 +23,10 @@ RAW_DIR = ROOT / "data" / "raw"
 # Un run scaduto o interrotto ha già prodotto (e fatto pagare) degli item: si salvano e si usano.
 USABLE_STATUSES = {"SUCCEEDED", "TIMED-OUT", "ABORTED"}
 
+# Le charge pay-per-event si contabilizzano qualche secondo dopo la fine del run (verificato in M1).
+SETTLE_TRIES = 10
+SETTLE_WAIT_SECS = 3.0
+
 
 @dataclass(frozen=True)
 class Result:
@@ -29,6 +34,7 @@ class Result:
     run_id: str | None
     cost_usd: float  # in dry-run è la stima
     raw_path: Path | None
+    cost_settled: bool = True  # False: costo letto prima che Apify finisse di contabilizzarlo
 
 
 def run_actor(
@@ -39,7 +45,7 @@ def run_actor(
     dry_run: bool,
     max_items: int | None = None,
     client: ApifyClient | None = None,
-    raw_dir: Path = RAW_DIR,
+    raw_dir: Path | None = None,
 ) -> Result:
     if key not in actors:
         raise KeyError(f"actor '{key}' non presente in config/sources.yaml")
@@ -55,6 +61,7 @@ def run_actor(
         return Result([], None, estimate, None)
 
     client = client or ApifyClient(_token())
+    run_input = {**actor.input, **run_input}
     run = client.actor(actor.id).call(
         run_input=run_input,
         max_items=limit,
@@ -66,11 +73,10 @@ def run_actor(
         raise RuntimeError(f"nessun run restituito da {actor.id}")
 
     items = list(client.dataset(run.default_dataset_id).iterate_items(limit=limit))
-    # ponytail: usage_total_usd copre l'uso della piattaforma; quale campo dà il costo reale
-    # degli actor a risultato/evento lo verifico in M1 contro la billing console.
+    run, settled = _settle(client, run, len(items))
     cost = run.usage_total_usd or 0.0
 
-    path = raw_dir / datetime.now(UTC).strftime("%Y-%m-%d") / f"{key}_{run.id}.json"
+    path = (raw_dir or RAW_DIR) / datetime.now(UTC).strftime("%Y-%m-%d") / f"{key}_{run.id}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".tmp")
     record = {
@@ -81,6 +87,8 @@ def run_actor(
             "max_total_charge_usd": actor.max_total_charge_usd,
             "timeout_secs": actor.timeout_secs,
         },
+        "cost_usd": cost,
+        "cost_settled": settled,
         "run": run.model_dump(mode="json", by_alias=True),
         "items": items,
     }
@@ -89,7 +97,26 @@ def run_actor(
 
     if run.status not in USABLE_STATUSES:
         raise RuntimeError(f"run {run.id} di {actor.id} finito in {run.status}; grezzo in {path}")
-    return Result(items, run.id, cost, path)
+    return Result(items, run.id, cost, path, settled)
+
+
+def _settle(client: ApifyClient, run, n_items: int):
+    """Rilegge il run finché Apify ha addebitato e contabilizzato un evento per item.
+
+    Verificato in M1 sulla billing: a fine run le charge arrivano a rate (es. 90 eventi su 100 item)
+    e usage_total_usd segue solo quelle contabilizzate. Si addebitano anche gli item di errore
+    (profili non trovati, pagine private), quindi l'evento principale arriva a n_items.
+    """
+    # ponytail: "evento principale = il conteggio più alto", vero per gli actor in config;
+    # un actor che addebita meno eventi degli item resta "non definitivo" dopo SETTLE_TRIES
+    for _ in range(SETTLE_TRIES):
+        charged = run.charged_event_counts or {}
+        accounted = run.accounted_charged_event_counts == charged
+        if n_items == 0 or (accounted and max(charged.values(), default=0) >= n_items):
+            return run, True
+        time.sleep(SETTLE_WAIT_SECS)
+        run = client.run(run.id).get()
+    return run, False
 
 
 def _token() -> str:

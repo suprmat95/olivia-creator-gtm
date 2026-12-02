@@ -3,7 +3,7 @@ prefilter_followers: {min: 4000, max: 120000}
 target_followers: {min: 5000, max: 100000}
 language: it
 max_days_since_last_post: 30
-posts_per_creator: 40
+posts_per_creator: 24   # 24 e non 40 per costo (M1: ~83 invece di ~138 USD/mese)
 
 # Marcatori di post sponsorizzato (caption/hashtag), usati da metriche e discovery concorrenti.
 sponsorship_markers:
