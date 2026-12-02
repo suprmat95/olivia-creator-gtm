@@ -10,6 +10,56 @@ management_keywords:
   - talent
   - agenzia
 
+# Un handle sparito da un roster da più di tanti giorni non conta più.
+roster_max_age_days: 120
+
+# Account menzionato in bio = agenzia se ha una di queste categorie Instagram (confronto senza
+# maiuscole) o se la sua bio contiene una di queste espressioni.
+agency_categories:
+  - talent agent
+  - talent agency
+  - talent management
+  - agenzia di talenti
+  - agenzia di spettacolo
+  - entertainment agency
+agency_bio_keywords:
+  - talent management
+  - talent agency
+  - influencer management
+  - creator management
+  - management agency
+  - agenzia di talent
+  - agenzia di management
+  - i nostri talent
+  - our talents
+  - roster
+
+# Aggregatori di link, form e servizi generici: non si classificano mai come agenzia
+# (un form su Google o un Linktree non dicono chi c'è dietro).
+generic_domains:
+  - linktr.ee
+  - beacons.ai
+  - bio.link
+  - lnk.bio
+  - taplink.cc
+  - tap.bio
+  - linkin.bio
+  - campsite.bio
+  - instagram.com
+  - facebook.com
+  - tiktok.com
+  - youtube.com
+  - wa.me
+  - whatsapp.com
+  - t.me
+  - forms.gle
+  - docs.google.com
+  - google.com
+  - typeform.com
+  - calendly.com
+  - amazon.it
+  - amazon.com
+
 # Email business su questi domini → independent.
 personal_email_providers:
   - gmail.com
@@ -32,32 +82,35 @@ personal_email_providers:
 # da aggiornare a mano. Solo agenzie di management (rappresentanza dei creator): esclusi
 # piattaforme e network di campagne (TOAgency, Minfluencer, Primo Agency, Cose Agency…),
 # perché esserci iscritti non significa avere un management.
-# "in pagina" = handle Instagram nell'HTML della pagina roster;
-# "schede" = handle nelle pagine dei singoli talent linkate dal roster (va seguito un livello).
-# In tutte le pagine compare anche l'account dell'agenzia, che non è un talent.
+# talent_pages: regex sui link interni da seguire (un livello) quando gli handle stanno nelle
+# pagine dei singoli talent e non nella pagina roster.
+# own_handles: gli account dell'agenzia stessa, che compaiono nelle pagine ma non sono talent:
+# finiscono in `accounts` come agenzia (una menzione in bio è un segnale forte).
 agencies:
   # --- nicchia Olivia (food, fitness, wellness, nutrizione) ---
   - name: Power Talent Agency      # Mondadori, Milano. Wellness, fitness, nutrizione. Schede /talent/ (16)
     roster_url: https://www.power-talentagency.it/
+    talent_pages: /talent/[^/]+/?$
   - name: Zenzero Talent Agency    # Mondadori/GialloZafferano, Milano. Food. Schede /talent/ (27)
     roster_url: https://www.zenzero-talentagency.it/
+    talent_pages: /talent/[^/]+/?$
   - name: Hoopygang (HoopyTalent)  # Milano. Beauty, entertainment, food & fitness. In pagina (32)
     roster_url: https://hoopygang.com/i-talent
   - name: mm studio                # Milano. Moda, lifestyle, food. In pagina (5 link + @menzioni)
     roster_url: https://www.mm.studio/talent/
   - name: Stardust                 # GEDI, Roma. Verticali fitness e food tra gli altri. Schede /talents-creators/ (35)
     roster_url: https://www.gruppostardust.com/en/talents-creators
+    talent_pages: /talents-creators/[^/]+/?$
   # --- generaliste ---
   - name: Show Reel Factory        # Milano. Generalista, include fitness. Schede /talent/ (46)
     roster_url: https://showreelfactory.it/talent
+    talent_pages: /talent/[^/]+/?$
   - name: DDF Influencer Agency    # Roma. Family, lifestyle, beauty. In pagina (22)
     roster_url: https://www.ddfinfluenceragency.com/it/influencer
   - name: Amagency                 # Milano. Moda, beauty, qualche food. In pagina (25)
     roster_url: https://amagency.eu/talent/
   - name: Gotha Agency             # Milano. Fashion, lifestyle. In pagina (pochi handle, sito a pagina unica)
     roster_url: https://gothacreator.com/
-  - name: The Akkademia Agency     # Roma. "100+ creator nel network": in pagina solo i top (7)
-    roster_url: https://www.theakkademia.com/
 
 # Trovate ma non leggibili senza browser o senza roster pubblico (da controllare a mano):
 # - Good Vibration (Milano): roster generato in JavaScript, goodvibrationgroup.com
@@ -66,3 +119,5 @@ agencies:
 # - Plurimum Network (Roma, tech): roster su pagina esterna, plurimumnetwork.com
 # - Fortitude (Milano, sport): niente schede leggibili, fortitudesport.it
 # - BEE Management (Torino): errore TLS sul sito, beemgmt.it
+# - The Akkademia (Roma): dichiara "100+ creator nel network" e non è chiaro chi sia in
+#   management; tolta per non escludere creator indipendenti. theakkademia.com
