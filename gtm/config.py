@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt, model_validator
@@ -56,10 +57,17 @@ class Range(Strict):
         return self
 
 
+class LanguageDetection(Strict):
+    min_chars: PositiveInt
+    min_prob: float = Field(gt=0, le=1)
+
+
 class Filters(Strict):
     prefilter_followers: Range
     target_followers: Range
     language: str
+    country: str
+    language_detection: LanguageDetection
     max_days_since_last_post: PositiveInt
     posts_per_creator: PositiveInt
     sponsorship_markers: list[str]
@@ -71,10 +79,16 @@ class Filters(Strict):
 class AgencySite(Strict):
     name: str
     roster_url: str
+    talent_pages: str | None = None  # regex dei link interni da seguire (un livello)
+    own_handles: list[str] = []  # account dell'agenzia stessa: non sono talent
 
 
 class Agency(Strict):
     management_keywords: list[str]
+    roster_max_age_days: PositiveInt
+    agency_categories: list[str]
+    agency_bio_keywords: list[str]
+    generic_domains: list[str]
     personal_email_providers: list[str]
     agencies: list[AgencySite]
 
@@ -130,12 +144,33 @@ class Scoring(Strict):
 
 class Model(Strict):
     model: str
+    prompt: str | None = None  # file in config/prompts/, senza .md: è anche la versione
+    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    max_tokens: PositiveInt | None = None
+
+    def prompt_text(self, config_dir: Path = CONFIG_DIR) -> str:
+        return (config_dir / "prompts" / f"{self.prompt}.md").read_text()
+
+
+class Price(Strict):
+    input: float = Field(ge=0)
+    output: float = Field(ge=0)
 
 
 class Llm(Strict):
     classify: Model
     draft: Model
     domain: Model
+    prices_usd_per_mtok: dict[str, Price]
+
+    @model_validator(mode="after")
+    def _prompts_exist(self):
+        for task in (self.classify, self.draft, self.domain):
+            if task.prompt and not (CONFIG_DIR / "prompts" / f"{task.prompt}.md").exists():
+                raise ValueError(f"prompt mancante: config/prompts/{task.prompt}.md")
+            if task.model not in self.prices_usd_per_mtok:
+                raise ValueError(f"prezzo mancante per {task.model} in prices_usd_per_mtok")
+        return self
 
 
 # --- tutto ---

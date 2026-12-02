@@ -7,7 +7,7 @@ from gtm import db
 TABLES = {
     "status_transitions", "runs", "creators", "source_hits", "source_cursors", "posts",
     "comments_sample", "snapshots", "agency_roster", "domains", "classifications", "scores",
-    "outreach", "codes", "conversions",
+    "outreach", "codes", "conversions", "accounts",
 }  # fmt: skip
 
 
@@ -92,3 +92,41 @@ def test_creator_with_code_cannot_be_deleted(conn):
     conn.execute("INSERT INTO codes VALUES ('MARTA10', ?, datetime('now'))", (cid,))
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         conn.execute("DELETE FROM creators WHERE id = ?", (cid,))
+
+
+def test_excluded_keeps_only_handle_reason_and_dates(conn):
+    cid = new_creator(conn)
+    conn.execute(
+        "UPDATE creators SET ig_user_id = '42', bio = 'bio', followers = 9000, country = 'Italy', "
+        "link_page = '{}' WHERE id = ?",
+        (cid,),
+    )
+    conn.execute(
+        "INSERT INTO posts (id, creator_id, taken_at) VALUES ('p1', ?, '2026-12-01')", (cid,)
+    )
+
+    assert db.exclude(conn, cid, "discovered", "followers", "900 follower")
+
+    row = conn.execute("SELECT * FROM creators WHERE id = ?", (cid,)).fetchone()
+    assert (row["handle"], row["ig_user_id"], row["exclude_reason"]) == (
+        "marta.fit",
+        "42",
+        "followers",
+    )
+    assert row["bio"] is None and row["followers"] is None and row["country"] is None
+    assert row["link_page"] is None
+    assert conn.execute("SELECT count(*) FROM posts").fetchone()[0] == 0
+
+
+def test_v1_database_with_data_migrates(tmp_path):
+    path = tmp_path / "leads.db"
+    old = sqlite3.connect(path)
+    old.executescript(f"BEGIN;{db.V1}\nPRAGMA user_version = 1;COMMIT;")
+    old.execute("INSERT INTO creators (handle, followers) VALUES ('vecchio', 5000)")
+    old.commit()
+    old.close()
+
+    conn = db.connect(path)
+    row = conn.execute("SELECT handle, followers, country FROM creators").fetchone()
+    assert tuple(row) == ("vecchio", 5000, None)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2

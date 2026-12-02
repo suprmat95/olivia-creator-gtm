@@ -216,7 +216,40 @@ CREATE TABLE conversions (
 );
 """
 
-MIGRATIONS = [V1]
+# M2: paese e account privato dal profilo, pagina del link in bio, cache degli account
+# menzionati/agenzie, e minimizzazione degli esclusi imposta dal DB.
+V2 = """
+ALTER TABLE creators ADD COLUMN country TEXT;              -- sezione about; NULL = non dichiarato
+ALTER TABLE creators ADD COLUMN is_private INTEGER;
+ALTER TABLE creators ADD COLUMN link_page TEXT;            -- JSON: final_url, emails, links, error
+
+CREATE TABLE accounts (
+  handle TEXT PRIMARY KEY COLLATE NOCASE,
+  is_agency INTEGER NOT NULL CHECK (is_agency IN (0, 1)),
+  category TEXT,
+  evidence TEXT NOT NULL,
+  source TEXT NOT NULL CHECK (source IN ('roster', 'profile')),
+  checked_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Qualunque percorso porti a `excluded` lascia solo handle, id IG, motivo, evidenza e date.
+CREATE TRIGGER creators_minimize_excluded
+AFTER UPDATE OF status ON creators
+WHEN NEW.status = 'excluded'
+BEGIN
+  UPDATE creators SET
+    full_name = NULL, bio = NULL, category = NULL, followers = NULL, following = NULL,
+    posts_count = NULL, business_email = NULL, external_url = NULL, is_business = NULL,
+    is_verified = NULL, language = NULL, last_post_at = NULL, country = NULL,
+    is_private = NULL, link_page = NULL
+  WHERE id = NEW.id;
+  DELETE FROM posts WHERE creator_id = NEW.id;
+  DELETE FROM snapshots WHERE creator_id = NEW.id;
+  DELETE FROM comments_sample WHERE creator_id = NEW.id;
+END;
+"""
+
+MIGRATIONS = [V1, V2]
 
 
 def connect(path: Path | str = DB_PATH) -> sqlite3.Connection:
@@ -278,6 +311,8 @@ class Outcome:
     n_in: int = 0
     n_out: int = 0
     apify_cost_usd: float = 0.0
+    llm_cost_usd: float = 0.0
+    n_excluded: int = 0
     errors: list[str] = field(default_factory=list)
     plan: list[str] = field(default_factory=list)
 
@@ -290,14 +325,31 @@ def start_run(conn: sqlite3.Connection, stage: str) -> int:
 
 def finish_run(conn: sqlite3.Connection, run_id: int, outcome: Outcome) -> None:
     conn.execute(
-        "UPDATE runs SET finished_at = datetime('now'), n_in = ?, n_out = ?, apify_cost_usd = ?, "
-        "errors = ? WHERE id = ?",
+        "UPDATE runs SET finished_at = datetime('now'), n_in = ?, n_out = ?, n_excluded = ?, "
+        "apify_cost_usd = ?, llm_cost_usd = ?, errors = ? WHERE id = ?",
         (
             outcome.n_in,
             outcome.n_out,
+            outcome.n_excluded,
             outcome.apify_cost_usd,
+            outcome.llm_cost_usd,
             json.dumps(outcome.errors, ensure_ascii=False) if outcome.errors else None,
             run_id,
         ),
     )
     conn.commit()
+
+
+def exclude(
+    conn: sqlite3.Connection, creator_id: int, frm: str, reason: str, evidence: str, **fields
+) -> bool:
+    """Porta un creator a `excluded`. Il trigger di V2 cancella i dati personali. Non fa commit."""
+    return advance(
+        conn,
+        creator_id,
+        frm,
+        "excluded",
+        exclude_reason=reason,
+        exclude_evidence=evidence,
+        **fields,
+    )
