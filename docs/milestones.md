@@ -67,7 +67,9 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 - Niente prefilter, agenzia o metriche.
 - L'enrich dei 50 profili non fa avanzare lo status: la catena `discovered → prefiltered → enriched` parte in M2.
 - Non scava verso i post più vecchi (M6).
-- Tetto di spesa della prova da confermare: propongo 10 USD in totale.
+- Tetto di spesa della prova: 10 USD (speso 6,09 USD).
+
+**Esito (2026-12-02).** Vedi `docs/reports/m1-run-di-prova.md`. Il report risponde anche alla domanda sul prefilter: serve uno scrape del profilo prima del prefilter. Restano 5 domande aperte da chiudere prima di M2.
 
 ---
 

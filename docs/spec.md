@@ -41,6 +41,11 @@ Ogni scoperta salva `source` e `query` in `source_hits`, così si misura quali f
 
 Actor di partenza (da verificare con run di prova su 50 profili prima di scegliere): `apify/instagram-hashtag-scraper`, `apify/instagram-profile-scraper`, `apify/instagram-post-scraper` / `apify/instagram-scraper`, `apify/instagram-comment-scraper`. I dataset Apify si scaricano subito e si salvano nel DB.
 
+**Verificato in M1** (`docs/reports/m1-run-di-prova.md`):
+- Actor in uso: hashtag-scraper, `apify/instagram-tagged-scraper` per i concorrenti (Mentions, senza login), profile-scraper, post-scraper con `detailedData`.
+- Nessuno restituisce l'**email business** o i **related profiles**.
+- Solo gli hashtag in italiano non condiviso con altre lingue portano creator italiani.
+
 ## 4. Pre-filtri (gratis o quasi, prima dell'enrich)
 - follower 5k–100k (con un margine 4k–120k per la crescita);
 - lingua italiana (bio + caption, langdetect);
