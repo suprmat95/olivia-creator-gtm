@@ -121,6 +121,11 @@ I test non chiamano mai servizi esterni. La status machine di riferimento è in 
 - Non legge le risposte dallo Sheet (M5).
 - Le pagine roster generate con JavaScript non vengono lette: le elenco nel report, senza browser headless.
 
+**Esito (2026-12-02).** Vedi `docs/reports/m2-prefilter-agenzia.md`:
+- 29 creator su 132 passano il prefilter; all'agency check sono 5 `independent` e 24 `unknown`, con 1 escluso via roster;
+- costo 2,01 USD;
+- resta aperta una domanda (Linktree).
+
 ---
 
 ## M3 — Metriche e snapshot

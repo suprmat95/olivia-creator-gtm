@@ -28,7 +28,10 @@
     "timestamp": "2026-12-01T18:51:29.000Z",
     "isPinned": false
    }
-  ]
+  ],
+  "about": {
+   "country": "Italy"
+  }
  },
  {
   "id": "9000000005",
@@ -59,7 +62,10 @@
     "timestamp": "2026-12-01T11:25:55.000Z",
     "isPinned": false
    }
-  ]
+  ],
+  "about": {
+   "country": "Not shared"
+  }
  },
  {
   "username": "creator_18",

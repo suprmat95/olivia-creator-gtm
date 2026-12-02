@@ -53,7 +53,7 @@ Hashtag e menzioni non danno follower né bio (M1): il prefilter scarica il **pr
 - follower 5k–100k (con un margine 4k–120k per la crescita);
 - Italia: paese dichiarato nella sezione about; lingua italiana di bio + 12 `latestPosts` (langdetect) quando il paese non è dichiarato;
 - ultimo post ≤ 30 giorni;
-- **agenzia, primo passaggio**: handle presente nella blacklist dei roster delle agenzie, oppure regex sulla bio con segnale forte (§5).
+- **agenzia, primo passaggio**: handle presente nei roster delle agenzie (gratis, prima di pagare il profilo). La regex sulla bio richiede una verifica del contatto e si fa in agency_check (§5).
 
 ## 5. Filtro agenzia
 `agency_status ∈ {represented, independent, unknown}` + `agency_evidence` (fonte e testo).
@@ -63,7 +63,7 @@ Hashtag e menzioni non danno follower né bio (M1): il prefilter scarica il **pr
 |---|---|---|
 | Handle nel roster di un'agenzia | prefilter | scrape periodico (mensile) delle pagine roster delle agenzie talent italiane → tabella `agency_roster`. La lista delle agenzie si costruisce con una ricerca iniziale e si aggiorna a mano |
 | Email business su dominio di agenzia (l'actor non la restituisce, M1: si usa l'email trovata in bio o nel link in bio) | agency_check | tabella `domains` (dominio → classificazione). Dominio nuovo → crawl della homepage → LLM: "talent/influencer agency sì/no". Risultato in cache per sempre |
-| Bio con management + contatto o account esterno | prefilter | regex IT/EN (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`) seguita da email o @menzione non del creator |
+| Bio con management + contatto o account esterno | agency_check | regex IT/EN (`management`, `mgmt`, `managed by`, `rep by`, `booking`, `talent`, `agenzia`) seguita da email o @menzione non del creator, **con contatto verificato come agenzia** (dominio o account). Non verificato → `unknown` con evidenza (decisione M2: evita di escludere, ad esempio, la nutrizionista con "booking: info@suostudio.it") |
 | Account menzionato in bio è un'agenzia | agency_check | scrape del profilo menzionato: categoria IG "Talent agent"/agenzia o bio che parla di roster/talent |
 | Link in bio verso management o form di agenzia | agency_check | crawler su Linktree/sito: link "Management", "Booking", form su dominio di agenzia |
 | Il creator lo dichiara | CRM | colonna risposta → `represented`, esce dalla lista |

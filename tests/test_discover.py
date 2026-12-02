@@ -135,3 +135,29 @@ def test_cli_dry_run_does_not_create_the_db(tmp_path, monkeypatch, no_dotenv):
     assert result.exit_code == 0, result.output
     assert "stima 1.15 USD" in result.output
     assert not (tmp_path / "leads.db").exists()
+
+
+def test_authors_with_foreign_captions_are_not_paid_for(conn, tmp_path):
+    def post(i, owner, caption):
+        return {"id": str(i), "ownerUsername": owner, "caption": caption, "timestamp": "2026-12-01"}
+
+    items = [
+        post(1, "es_creator", "Hoy os enseño mi desayuno favorito para el déficit calórico #fit"),
+        post(
+            2,
+            "it_creator",
+            "Oggi vi porto la mia colazione proteica preferita, pronta in un attimo",
+        ),
+        post(3, "solo_emoji", "🍳🥑💪 #ricettefit"),
+        post(4, "misto", "My weekly meal prep with chicken, rice and roasted vegetables for lunch"),
+        post(5, "misto", "La mia meal prep della settimana con pollo, riso e verdure grigliate"),
+    ]
+    out = discover(conn, FakeClient(responder=lambda a, i: items), tmp_path)
+
+    handles = {r[0] for r in conn.execute("SELECT handle FROM creators")}
+    assert handles == {
+        "it_creator",
+        "solo_emoji",
+        "misto",
+    }  # incerta → resta; un post italiano basta
+    assert out.n_excluded == 1
