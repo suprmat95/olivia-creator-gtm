@@ -1,2 +1,8 @@
 .DS_Store
 .env*
+!.env.example
+data/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

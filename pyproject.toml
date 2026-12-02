@@ -1,0 +1,39 @@
+[project]
+name = "olivia-creator-gtm"
+version = "0.1.0"
+description = "Pipeline che trova creator Instagram italiani da attivare come partner di Olivia."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "apify-client>=3.5.1",
+    "pydantic>=2.14.4",
+    "pyyaml>=6.0.4",
+    "typer>=0.29.3",
+]
+
+[project.scripts]
+gtm = "gtm.cli:app"
+
+[build-system]
+requires = ["uv_build>=0.9.10,<0.10.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "gtm"
+module-root = ""
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

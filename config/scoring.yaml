@@ -1,0 +1,17 @@
+# Score (spec §8). Calcolato dal codice, mai dall'LLM. I pesi devono sommare a 100.
+weights:
+  niche_fit: 30
+  reel_views_ratio: 20
+  median_er: 10
+  competitor_promo: 15
+  accepts_collabs: 10
+  format_fit: 10
+  comment_quality: 5   # solo shortlist: riordina dentro la shortlist, non decide il taglio
+
+# Bonus concorrente: pieno se l'ultima promo ha più di full_after giorni,
+# dimezzato se ne ha meno di half_before (rischio esclusiva).
+competitor_recency_days: {full_after: 180, half_before: 60}
+
+penalties:
+  sponsored_vs_organic_er: {below: 0.5, points: -10}
+  sponsored_share: {above: 0.4, points: -10}

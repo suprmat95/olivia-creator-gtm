@@ -1,0 +1,63 @@
+# Fonti della discovery (spec §3) e limiti di ogni actor Apify (CLAUDE.md, regola 3).
+
+# Solo italiano non condiviso con altre lingue (M1: #mealprep è internazionale,
+# #deficitcalorico è identico allo spagnolo e porta Spagna e America Latina).
+hashtags:
+  - ricettefit
+  - ricetteproteiche
+  - colazionefit
+  - dietaflessibile
+  - nutrizione
+
+# Handle Instagram dei brand: si interrogano i post che li taggano/menzionano.
+# Verificato in M1: esistono solo gli account globali (nessun yazio_it / myfitnesspal_it)
+# e i loro tag sono quasi tutti stranieri: restano, filtrati per lingua della caption (M2).
+# Un brand senza handle non viene interrogato.
+competitors:
+  - {brand: Yazio, handles: [yazio]}
+  - {brand: MyFitnessPal, handles: [myfitnesspal]}
+  - {brand: Lifesum, handles: []}
+  - {brand: Fastic, handles: []}
+
+# Ogni chiamata passa da gtm/apify.py con questi tre tetti, tutti obbligatori:
+# max_items (actor pagati a risultato), max_total_charge_usd (pagati a evento),
+# timeout_secs (pagati a consumo). Tutti questi actor sono pay-per-event.
+# input: opzioni fisse dell'actor (incidono sul prezzo).
+# price_per_item_usd: prezzo per item con quelle opzioni, piano STARTER (tier BRONZE),
+# letto dai metadati Apify il 2026-12-02. Serve alla stima del --dry-run.
+apify:
+  actors:
+    hashtag:
+      id: apify/instagram-hashtag-scraper
+      max_items: 100
+      max_total_charge_usd: 1.0
+      timeout_secs: 600
+      input: {resultsType: posts}
+      price_per_item_usd: 0.0023
+    tagged:  # "Instagram Mentions Scraper": post che taggano/menzionano un profilo, senza login
+      id: apify/instagram-tagged-scraper
+      max_items: 100
+      max_total_charge_usd: 1.0
+      timeout_secs: 600
+      price_per_item_usd: 0.0023
+    profile:
+      id: apify/instagram-profile-scraper
+      max_items: 50
+      max_total_charge_usd: 1.0
+      timeout_secs: 600
+      # about = paese e data di iscrizione: +0,006 USD a profilo. Attivo per misurarlo in M1.
+      input: {includeAboutSection: true}
+      price_per_item_usd: 0.0083
+    posts:
+      id: apify/instagram-post-scraper
+      max_items: 2000
+      max_total_charge_usd: 5.0
+      timeout_secs: 1800
+      # detailedData serve per view dei reel, productType, paidPartnership, menzioni (+0,0008/post)
+      input: {dataDetailLevel: detailedData, skipPinnedPosts: true}
+      price_per_item_usd: 0.0023
+    comments:
+      id: apify/instagram-comment-scraper
+      max_items: 200
+      max_total_charge_usd: 1.0
+      timeout_secs: 600

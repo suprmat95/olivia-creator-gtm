@@ -1,0 +1,120 @@
+[
+ {
+  "id": "9000000000",
+  "shortCode": "SC0000",
+  "ownerUsername": "creator_01",
+  "ownerId": "9000000001",
+  "ownerFullName": "Nome creator_01",
+  "timestamp": "2026-12-01T20:13:55.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_01 #ricettefit",
+  "hashtags": [
+   "ricettefit",
+   "cucinasana",
+   "cucinagustosa",
+   "vitadamamma",
+   "perditapeso"
+  ],
+  "mentions": [],
+  "likesCount": 743,
+  "commentsCount": 59,
+  "paidPartnership": false,
+  "isPinned": false
+ },
+ {
+  "id": "9000000002",
+  "shortCode": "SC0002",
+  "ownerUsername": "creator_02",
+  "ownerId": "9000000003",
+  "ownerFullName": "Nome creator_02",
+  "timestamp": "2026-12-01T18:00:40.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_02 #ricettefit",
+  "hashtags": [
+   "pastalforno",
+   "pastafilante",
+   "ricettefit",
+   "cenasana"
+  ],
+  "mentions": [
+   "creator_03",
+   "creator_02"
+  ],
+  "likesCount": -1,
+  "commentsCount": 2,
+  "videoPlayCount": 740,
+  "paidPartnership": false,
+  "isPinned": false
+ },
+ {
+  "id": "9000000004",
+  "shortCode": "SC0004",
+  "ownerUsername": "creator_04",
+  "ownerId": "9000000005",
+  "ownerFullName": "Nome creator_04",
+  "timestamp": "2026-11-21T17:21:56.000Z",
+  "type": "Sidecar",
+  "productType": "carousel_container",
+  "caption": "Caption di prova di creator_04 #ricettefit",
+  "hashtags": [
+   "bountyfit",
+   "ricettefit",
+   "dolcifit",
+   "ricettefacili"
+  ],
+  "mentions": [],
+  "likesCount": 11073,
+  "commentsCount": 94,
+  "paidPartnership": false,
+  "isPinned": false
+ },
+ {
+  "id": "9000000006",
+  "shortCode": "SC0006",
+  "ownerUsername": "creator_05",
+  "ownerId": "9000000007",
+  "ownerFullName": "Nome creator_05",
+  "timestamp": "2026-11-20T12:52:22.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_05 #ricettefit",
+  "hashtags": [
+   "dieta",
+   "dimagrire",
+   "ricettefit",
+   "mele"
+  ],
+  "mentions": [],
+  "likesCount": 2525,
+  "commentsCount": 98,
+  "videoPlayCount": 132244,
+  "paidPartnership": false,
+  "isPinned": false
+ },
+ {
+  "id": "9000000008",
+  "shortCode": "SC0008",
+  "ownerUsername": "creator_06",
+  "ownerId": "9000000009",
+  "ownerFullName": "Nome creator_06",
+  "timestamp": "2026-11-04T16:09:33.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_06 #ricettefit",
+  "hashtags": [
+   "ricettefit",
+   "ricettesane",
+   "ricettafacile",
+   "ceci",
+   "gnocchi"
+  ],
+  "mentions": [],
+  "likesCount": 47097,
+  "commentsCount": 1251,
+  "videoPlayCount": 1436946,
+  "paidPartnership": false,
+  "isPinned": false
+ }
+]

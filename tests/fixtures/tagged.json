@@ -1,0 +1,178 @@
+[
+ {
+  "id": "9000000010",
+  "shortCode": "SC0010",
+  "ownerUsername": "creator_07",
+  "ownerId": "9000000011",
+  "ownerFullName": "Nome creator_07",
+  "timestamp": "2026-12-01T13:06:41.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_07 #ricettefit",
+  "hashtags": [
+   "journeedansmonassiette",
+   "alimentation",
+   "reequilibragealimentaire"
+  ],
+  "mentions": [],
+  "likesCount": -1,
+  "commentsCount": 0,
+  "videoPlayCount": 2341,
+  "paidPartnership": false,
+  "isPinned": false,
+  "taggedUsers": [
+   {
+    "username": "yazio",
+    "id": "9000000012"
+   }
+  ]
+ },
+ {
+  "id": "9000000013",
+  "shortCode": "SC0013",
+  "ownerUsername": "creator_08",
+  "ownerId": "9000000014",
+  "ownerFullName": "Nome creator_08",
+  "timestamp": "2026-12-01T06:23:37.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_08 #ricettefit",
+  "hashtags": [
+   "potiron",
+   "recettevegan",
+   "fromagevegetal",
+   "recettedesaison"
+  ],
+  "mentions": [
+   "creator_09",
+   "yazio"
+  ],
+  "likesCount": 97,
+  "commentsCount": 3,
+  "videoPlayCount": 12001,
+  "paidPartnership": false,
+  "isPinned": false,
+  "taggedUsers": [
+   {
+    "username": "yazio",
+    "id": "9000000012"
+   },
+   {
+    "username": "creator_09",
+    "id": "9000000015"
+   }
+  ]
+ },
+ {
+  "id": "9000000016",
+  "shortCode": "SC0016",
+  "ownerUsername": "creator_07",
+  "ownerId": "9000000011",
+  "ownerFullName": "Nome creator_07",
+  "timestamp": "2026-11-30T19:52:32.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_07 #ricettefit",
+  "hashtags": [
+   "journeedansmonassiette",
+   "alimentation",
+   "reequilibragealimentaire"
+  ],
+  "mentions": [],
+  "likesCount": -1,
+  "commentsCount": 2,
+  "videoPlayCount": 3419,
+  "paidPartnership": false,
+  "isPinned": false,
+  "taggedUsers": [
+   {
+    "username": "yazio",
+    "id": "9000000012"
+   },
+   {
+    "username": "creator_10",
+    "id": "9000000017"
+   }
+  ]
+ },
+ {
+  "id": "9000000018",
+  "shortCode": "SC0018",
+  "ownerUsername": "creator_07",
+  "ownerId": "9000000011",
+  "ownerFullName": "Nome creator_07",
+  "timestamp": "2026-11-30T09:07:17.000Z",
+  "type": "Video",
+  "productType": "clips",
+  "caption": "Caption di prova di creator_07 #ricettefit",
+  "hashtags": [
+   "journeedansmonassiette",
+   "alimentation",
+   "reequilibragealimentaire"
+  ],
+  "mentions": [],
+  "likesCount": -1,
+  "commentsCount": 0,
+  "videoPlayCount": 3176,
+  "paidPartnership": false,
+  "isPinned": false,
+  "taggedUsers": [
+   {
+    "username": "yazio",
+    "id": "9000000012"
+   }
+  ]
+ },
+ {
+  "id": "9000000019",
+  "shortCode": "SC0019",
+  "ownerUsername": "creator_11",
+  "ownerId": "9000000020",
+  "ownerFullName": "Nome creator_11",
+  "timestamp": "2026-11-29T19:59:25.000Z",
+  "type": "Image",
+  "productType": "feed",
+  "caption": "Caption di prova di creator_11 #ricettefit",
+  "hashtags": [
+   "shredded",
+   "fitfamgermany",
+   "gymgirl",
+   "womenwithabs"
+  ],
+  "mentions": [],
+  "likesCount": 117,
+  "commentsCount": 16,
+  "paidPartnership": false,
+  "isPinned": false,
+  "taggedUsers": [
+   {
+    "username": "creator_12",
+    "id": "9000000021"
+   },
+   {
+    "username": "creator_13",
+    "id": "9000000022"
+   },
+   {
+    "username": "creator_14",
+    "id": "9000000023"
+   },
+   {
+    "username": "yazio",
+    "id": "9000000012"
+   },
+   {
+    "username": "creator_15",
+    "id": "9000000024"
+   },
+   {
+    "username": "creator_16",
+    "id": "9000000025"
+   },
+   {
+    "username": "creator_17",
+    "id": "9000000026"
+   }
+  ]
+ }
+]
