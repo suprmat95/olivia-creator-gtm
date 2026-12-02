@@ -138,13 +138,21 @@ def enrich(handles: Handles = None, limit: Limit = None, dry_run: DryRun = False
     _execute("enrich", dry_run, work)
 
 
+Recheck = Annotated[
+    bool,
+    typer.Option("--recheck", help="Ricontrolla anche chi è già passato (es. dopo email nuove)."),
+]
+
+
 @app.command(help="Filtro agenzia: esclude solo con un segnale forte verificato.")
-def agency(limit: Limit = None, dry_run: DryRun = False) -> None:
+def agency(limit: Limit = None, dry_run: DryRun = False, recheck: Recheck = False) -> None:
     cfg = config.load()
 
     def work(conn: sqlite3.Connection, run_id: int | None) -> db.Outcome:
         with web.client() as http:
-            return check.check(conn, cfg, run_id=run_id, limit=limit, dry_run=dry_run, http=http)
+            return check.check(
+                conn, cfg, run_id=run_id, limit=limit, dry_run=dry_run, http=http, recheck=recheck
+            )
 
     _execute("agency", dry_run, work)
 

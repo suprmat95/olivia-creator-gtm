@@ -249,7 +249,30 @@ BEGIN
 END;
 """
 
-MIGRATIONS = [V1, V2]
+# Email del pulsante contatti e delle altre fonti (actor `contacts`), e ricontrollo agenzia:
+# un creator già controllato può tornare `enriched` quando arrivano dati nuovi.
+V3 = """
+ALTER TABLE creators ADD COLUMN contacts TEXT;   -- JSON: {"emails": [{"email", "source"}]}
+INSERT INTO status_transitions VALUES ('agency_checked', 'enriched');
+
+DROP TRIGGER creators_minimize_excluded;
+CREATE TRIGGER creators_minimize_excluded
+AFTER UPDATE OF status ON creators
+WHEN NEW.status = 'excluded'
+BEGIN
+  UPDATE creators SET
+    full_name = NULL, bio = NULL, category = NULL, followers = NULL, following = NULL,
+    posts_count = NULL, business_email = NULL, external_url = NULL, is_business = NULL,
+    is_verified = NULL, language = NULL, last_post_at = NULL, country = NULL,
+    is_private = NULL, link_page = NULL, contacts = NULL
+  WHERE id = NEW.id;
+  DELETE FROM posts WHERE creator_id = NEW.id;
+  DELETE FROM snapshots WHERE creator_id = NEW.id;
+  DELETE FROM comments_sample WHERE creator_id = NEW.id;
+END;
+"""
+
+MIGRATIONS = [V1, V2, V3]
 
 
 def connect(path: Path | str = DB_PATH) -> sqlite3.Connection:

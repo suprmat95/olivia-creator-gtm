@@ -23,19 +23,19 @@ HOMEPAGES = {
 
 
 class FakeLLM:
-    """Al posto di anthropic.Anthropic: risponde da `verdicts` (dominio → (agenzia?, citazione))."""
+    """Al posto di openai.OpenAI: risponde da `verdicts` (dominio → (agenzia?, citazione))."""
 
     def __init__(self, verdicts):
         self.verdicts, self.calls = verdicts, []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self.parse))
+        self.responses = SimpleNamespace(parse=self.parse)
 
     def parse(self, **kwargs):
         self.calls.append(kwargs)
-        domain = kwargs["messages"][0]["content"].split("\n")[0].removeprefix("Dominio: ")
+        domain = kwargs["input"].split("\n")[0].removeprefix("Dominio: ")
         is_agency, quote = self.verdicts[domain]
         return SimpleNamespace(
-            parsed_output=domains.DomainVerdict(is_agency=is_agency, quote=quote),
-            stop_reason="end_turn",
+            output_parsed=domains.DomainVerdict(is_agency=is_agency, quote=quote),
+            status="completed",
             model=kwargs["model"],
             usage=SimpleNamespace(input_tokens=2000, output_tokens=100),
         )
@@ -113,9 +113,11 @@ def test_email_on_agency_domain_is_classified_once(conn, tmp_path):
     assert status(conn, "carla") == ("excluded", "represented", "email_domain")
     assert status(conn, "dora") == ("excluded", "represented", "email_domain")
     assert len(llm.calls) == 1  # il secondo creator usa la cache di `domains`
-    assert out.llm_cost_usd == pytest.approx((2000 * 4 + 100 * 20) / 1e6)
+    assert out.llm_cost_usd == pytest.approx((2000 * 0.10 + 100 * 0.50) / 1e6)  # gpt-6-luna
     stored = conn.execute("SELECT is_agency, classified_by FROM domains").fetchone()
-    assert tuple(stored) == (1, "llm:claude-opus-5-5@domain_v1")
+    assert tuple(stored) == (1, "llm:gpt-6-luna@domain_v1")
+    [call] = llm.calls
+    assert call["text_format"] is domains.DomainVerdict and call["reasoning"] == {"effort": "low"}
 
 
 def test_management_link_to_agency_domain(conn, tmp_path):
@@ -226,3 +228,65 @@ def test_dry_run_calls_nothing_and_writes_nothing(conn, tmp_path):
     assert status(conn, "carla") == ("enriched", None, None)
     assert "domini da classificare con l'LLM: 1" in out.plan
     assert any(line.startswith("account menzionati in bio da controllare: 1") for line in out.plan)
+
+
+def test_missing_llm_key_leaves_domain_undecided(conn, tmp_path, monkeypatch):
+    from openai import OpenAIError
+
+    def no_key():
+        raise OpenAIError("The api_key client option must be set")
+
+    monkeypatch.setattr(domains, "default_llm", no_key)
+    enriched(conn, "carla", bio="collab: talent@agenziastelle.it")
+    out = check.check(conn, CFG, run_id=None, http=http_client(), llm=None,
+                      client=FakeClient([]), raw_dir=tmp_path)  # fmt: skip
+    assert status(conn, "carla")[0] == "agency_checked"  # nessuna esclusione senza verifica
+    assert any("LLM non disponibile" in e for e in out.errors)
+
+
+# --- email del pulsante contatti e ricontrollo ---
+
+
+def with_contacts(conn, handle, email, source="contact_button"):
+    conn.execute(
+        "UPDATE creators SET business_email = ?, contacts = ? WHERE handle = ?",
+        (email, json.dumps({"emails": [{"email": email, "source": source}]}), handle),
+    )
+    conn.commit()
+
+
+def test_contact_button_personal_email_is_independent(conn, tmp_path):
+    enriched(conn, "pia", bio="Ricette fit, scrivimi in DM")
+    with_contacts(conn, "pia", "pia.fit@gmail.com")
+    run(conn, tmp_path)
+    r = conn.execute("SELECT agency_evidence FROM creators WHERE handle = 'pia'").fetchone()
+    assert status(conn, "pia") == ("agency_checked", "independent", "personal_email")
+    assert "pulsante contatti" in json.loads(r[0])["text"]
+
+
+def test_contact_button_on_agency_domain_excludes(conn, tmp_path):
+    enriched(conn, "rita", bio="Ricette fit")
+    with_contacts(conn, "rita", "talent@agenziastelle.it")
+    run(conn, tmp_path)
+    assert status(conn, "rita") == ("excluded", "represented", "email_domain")
+
+
+def test_recheck_reassesses_already_checked_creators(conn, tmp_path):
+    enriched(conn, "sara", bio="Ricette fit")
+    run(conn, tmp_path)
+    assert status(conn, "sara") == ("agency_checked", "unknown", "none")
+
+    with_contacts(conn, "sara", "talent@agenziastelle.it")  # arriva l'email del pulsante
+    out, _ = run(conn, tmp_path)
+    assert out.n_in == 0  # senza --recheck chi è già controllato non si tocca
+    run(conn, tmp_path, recheck=True)
+    assert status(conn, "sara") == ("excluded", "represented", "email_domain")
+
+
+def test_recheck_dry_run_writes_nothing(conn, tmp_path):
+    enriched(conn, "sara", bio="Ricette fit")
+    run(conn, tmp_path)
+    with_contacts(conn, "sara", "sara@gmail.com")
+    out, _ = run(conn, tmp_path, recheck=True, dry_run=True)
+    assert status(conn, "sara") == ("agency_checked", "unknown", "none")
+    assert "con i dati in cache: independent (personal_email) 1" in out.plan

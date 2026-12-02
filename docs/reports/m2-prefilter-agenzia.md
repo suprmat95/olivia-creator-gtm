@@ -147,11 +147,24 @@ Actor `memo23/instagram-email-phone-scraper`. Dichiara "senza login né cookie" 
 - **Costo a regime:** circa 0,005 USD a creator arricchito, quindi circa 8 USD al mese ai volumi della spec.
 - **Per M6:** l'actor ha anche un'opzione per trovare profili "simili" a un creator.
 
-## Domande aperte
+## Integrazione email del pulsante contatti e ricontrollo (2026-12-02)
 
-1. **Email del pulsante contatti.** Propongo di integrare l'actor in `enrich`:
-   - l'email del pulsante finisce in `creators.business_email`, il campo previsto dalla spec e finora vuoto;
-   - l'agency check la usa come le altre email.
+Approvato da Matteo, insieme al passaggio da Anthropic a OpenAI per l'LLM.
+- `enrich` chiede a `memo23/instagram-email-phone-scraper` i contatti di ogni creator che arricchisce. L'email del pulsante finisce in `business_email`, tutte le email con la loro fonte in `creators.contacts`.
+- L'agency check le usa come le altre email.
+- Schema v3: colonna `contacts`, minimizzazione estesa, transizione `agency_checked → enriched`.
+- `gtm agency --recheck` ricontrolla chi è già passato.
+- **LLM:** OpenAI `gpt-6-luna` per i domini (0,10 / 0,50 USD per milione di token) e `gpt-6.2-sol` per le bozze di M5. Chiave `OPENAI_API_KEY`.
 
-   Per i 29 già controllati serve un modo di rifare il check. È la stessa transizione "ricontrollo agenzia" già prevista in M3: la anticipo qui?
-2. **Chiave Anthropic.** Il primo dominio di agenzia vero (`jiffyagency.com`) richiede l'LLM per essere confermato: serve `ANTHROPIC_API_KEY` in `.env`.
+**Ricontrollo dei 29**, con i contatti della sonda ricaricati dal dump:
+
+| Esito | Prima | Dopo |
+|---|---|---|
+| `independent` (email personale) | 5 | 14 |
+| `independent` (dominio proprio) | 0 | 1 |
+| `unknown` | 24 | **13** |
+| escluso per agenzia (email del pulsante su `jiffyagency.com`) | 0 | 1 |
+
+`jiffyagency.com` è stato classificato come agenzia da `gpt-6-luna`, con la citazione verificata nel testo della homepage: "Gestiamo e coltiviamo talenti a 360°…". Costo LLM: 0,00014 USD.
+
+**Costo mensile aggiornato:** circa 8 USD per i contatti e meno di 1 USD per Linktree, quindi la stima di M1 passa da circa 165 a circa 175 USD al mese.

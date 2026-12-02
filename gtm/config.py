@@ -145,7 +145,7 @@ class Scoring(Strict):
 class Model(Strict):
     model: str
     prompt: str | None = None  # file in config/prompts/, senza .md: è anche la versione
-    effort: Literal["low", "medium", "high", "xhigh", "max"] | None = None
+    effort: Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"] | None = None
     max_tokens: PositiveInt | None = None
 
     def prompt_text(self, config_dir: Path = CONFIG_DIR) -> str:
