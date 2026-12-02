@@ -69,6 +69,11 @@ def test_profile_fills_creator_columns(conn, tmp_path):
     assert out.n_out == 2 and out.errors == ["creator_18: profilo non trovato"]
 
 
+def test_empty_external_url_means_no_link():
+    item = {**PROFILES[0], "externalUrl": ""}
+    assert profile.parse(item)["external_url"] is None
+
+
 def test_profile_is_fetched_once(conn, tmp_path):
     fetch_profiles(conn, HANDLES, FakeClient(responder=responder), tmp_path)
     client = FakeClient(responder=responder)

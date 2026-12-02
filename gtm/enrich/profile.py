@@ -33,7 +33,7 @@ def parse(item: dict, detect: Detect = lambda text: None) -> dict | None:
         "followers": item.get("followersCount"),
         "following": item.get("followsCount"),
         "posts_count": item.get("postsCount"),
-        "external_url": item.get("externalUrl"),
+        "external_url": item.get("externalUrl") or None,  # l'actor dà "" se non c'è
         "is_business": item.get("isBusinessAccount"),
         "is_verified": item.get("verified"),
         "is_private": item.get("private"),
