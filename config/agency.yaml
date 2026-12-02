@@ -125,5 +125,7 @@ agencies:
 # - Plurimum Network (Roma, tech): roster su pagina esterna, plurimumnetwork.com
 # - Fortitude (Milano, sport): niente schede leggibili, fortitudesport.it
 # - BEE Management (Torino): errore TLS sul sito, beemgmt.it
+# - Jiffy (Storytrending Agency): talent management dichiarato in homepage, roster senza schede
+#   leggibili. Trovata in M2 dall'email del pulsante contatti di un creator. jiffyagency.com
 # - The Akkademia (Roma): dichiara "100+ creator nel network" e non è chiaro chi sia in
 #   management; tolta per non escludere creator indipendenti. theakkademia.com

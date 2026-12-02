@@ -1,0 +1,57 @@
+[
+ {
+  "platform": "linktree",
+  "username": "creator_01",
+  "displayName": "Nome creator_01",
+  "profileUrl": "https://linktr.ee/creator_01",
+  "bio": "Ricette fit",
+  "links": [
+   {
+    "title": "Lista amazon",
+    "url": "https://www.amazon.it/link1"
+   },
+   {
+    "title": "Women's Best | -10% CODICE",
+    "url": "https://eu.womensbest.com/link2"
+   },
+   {
+    "title": "KoRo | -5% CODICE",
+    "url": "https://serv.linkster.co/link3"
+   }
+  ],
+  "emails": [
+   "Collab.Creator01@Gmail.com",
+   "help@linktr.ee"
+  ],
+  "socialLinks": [],
+  "phones": []
+ },
+ {
+  "platform": "linktree",
+  "username": "creator_02",
+  "displayName": "Nome creator_02",
+  "profileUrl": "https://linktr.ee/creator_02",
+  "bio": "Ricette fit",
+  "links": [
+   {
+    "title": "🎁Prozis🎁",
+    "url": "https://prozis.com/link1"
+   },
+   {
+    "title": "✨Tiktok✨",
+    "url": "https://www.tiktok.com/link2"
+   },
+   {
+    "title": "❤️Youtube❤️",
+    "url": "https://www.youtube.com/link3"
+   },
+   {
+    "title": "🌼Instagram🌼",
+    "url": "https://www.instagram.com/link4"
+   }
+  ],
+  "emails": [],
+  "socialLinks": [],
+  "phones": []
+ }
+]
