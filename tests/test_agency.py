@@ -188,10 +188,13 @@ def test_invented_quote_is_discarded(conn, tmp_path):
     assert any("citazione non presente" in e for e in out.errors)
 
 
-def test_unreachable_domain_does_not_exclude(conn, tmp_path):
-    enriched(conn, "mara", bio="mara@dominioignoto.it")
+def test_unreachable_domain_does_not_exclude_but_is_the_evidence(conn, tmp_path):
+    # come francesca.goglino@oneshotagency.it in M2: certificato SSL sbagliato, sito non letto
+    enriched(conn, "mara", bio="mara@dominioignoto.it | per collab mara.fit@gmail.com")
     out, llm = run(conn, tmp_path)
-    assert status(conn, "mara") == ("agency_checked", "unknown", "none")
+    r = conn.execute("SELECT agency_evidence FROM creators WHERE handle = 'mara'").fetchone()
+    assert status(conn, "mara") == ("agency_checked", "unknown", "unverified_domain")
+    assert "dominioignoto.it non verificato" in json.loads(r[0])["text"]
     assert llm.calls == [] and "non raggiungibile" in out.errors[0]
 
 

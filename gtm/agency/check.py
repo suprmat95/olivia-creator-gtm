@@ -91,7 +91,7 @@ def assess(conn, c: sqlite3.Row, cfg: Config, domain_verdict) -> tuple[str, str,
     for email, where in found:
         first_seen.setdefault(email, where)
     found = list(first_seen.items())
-    independent = None
+    independent = unverified = None
     for email, where in found:
         dom = bio_rules.domain(email)
         if dom in generic:
@@ -104,6 +104,8 @@ def assess(conn, c: sqlite3.Row, cfg: Config, domain_verdict) -> tuple[str, str,
             is_agency, evidence = domain_verdict(dom)
             if is_agency:
                 return "represented", "email_domain", f"{email} ({where}): {evidence}"
+            if is_agency is None:  # sito irraggiungibile o vuoto: non si sa chi c'è dietro
+                unverified = unverified or f"{email} ({where}): dominio {dom} non verificato"
 
     for link in linkinbio.management_links(page, a.management_keywords, a.generic_domains):
         is_agency, evidence = domain_verdict(web.host(link["url"]))
@@ -125,6 +127,8 @@ def assess(conn, c: sqlite3.Row, cfg: Config, domain_verdict) -> tuple[str, str,
             (f"'{word}' seguito da {contact}: contatto non verificato come agenzia"),
         )
 
+    if unverified:  # un'email aziendale non verificata pesa più di una gmail: si chiede
+        return "unknown", "unverified_domain", unverified
     if independent:
         return "independent", *independent
     return "unknown", "none", "nessun segnale"
