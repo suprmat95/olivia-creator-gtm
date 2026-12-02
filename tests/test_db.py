@@ -35,7 +35,7 @@ def test_connect_twice_is_a_no_op(tmp_path):
     db.connect(tmp_path / "leads.db").close()
     conn = db.connect(tmp_path / "leads.db")
     assert conn.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
-    assert conn.execute("SELECT count(*) FROM status_transitions").fetchone()[0] == 11
+    assert conn.execute("SELECT count(*) FROM status_transitions").fetchone()[0] == 12
 
 
 def test_allowed_transition(conn):
@@ -98,7 +98,7 @@ def test_excluded_keeps_only_handle_reason_and_dates(conn):
     cid = new_creator(conn)
     conn.execute(
         "UPDATE creators SET ig_user_id = '42', bio = 'bio', followers = 9000, country = 'Italy', "
-        "link_page = '{}' WHERE id = ?",
+        "link_page = '{}', contacts = '{}', business_email = 'a@b.it' WHERE id = ?",
         (cid,),
     )
     conn.execute(
@@ -114,7 +114,7 @@ def test_excluded_keeps_only_handle_reason_and_dates(conn):
         "followers",
     )
     assert row["bio"] is None and row["followers"] is None and row["country"] is None
-    assert row["link_page"] is None
+    assert row["link_page"] is None and row["contacts"] is None and row["business_email"] is None
     assert conn.execute("SELECT count(*) FROM posts").fetchone()[0] == 0
 
 
@@ -129,4 +129,11 @@ def test_v1_database_with_data_migrates(tmp_path):
     conn = db.connect(path)
     row = conn.execute("SELECT handle, followers, country FROM creators").fetchone()
     assert tuple(row) == ("vecchio", 5000, None)
-    assert conn.execute("PRAGMA user_version").fetchone()[0] == 2
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == len(db.MIGRATIONS)
+
+
+def test_agency_recheck_goes_back_to_enriched(conn):
+    cid = new_creator(conn)
+    for frm, to in [("discovered", "prefiltered"), ("prefiltered", "enriched"),
+                    ("enriched", "agency_checked"), ("agency_checked", "enriched")]:  # fmt: skip
+        assert db.advance(conn, cid, frm, to)

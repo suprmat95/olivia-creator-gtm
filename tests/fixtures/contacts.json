@@ -1,0 +1,64 @@
+[
+ {
+  "username": "creator_01",
+  "displayName": "Nome creator_01",
+  "accountType": "creator",
+  "isBusiness": false,
+  "followersCount": 43885,
+  "country": "Italy",
+  "email": "creator01.collab@gmail.com",
+  "emails": [
+   "creator01.collab@gmail.com"
+  ],
+  "emailSource": "contact_button",
+  "emailSources": [
+   "contact_button"
+  ],
+  "igPublicEmail": "creator01.collab@gmail.com",
+  "thirdPartyEmails": [],
+  "phones": [],
+  "whatsapp": null,
+  "bioLinks": [],
+  "isPrivate": false
+ },
+ {
+  "username": "creator_02",
+  "displayName": "Nome creator_02",
+  "accountType": "business",
+  "isBusiness": true,
+  "followersCount": 88314,
+  "country": "United States",
+  "email": "talent@agenziastelle.it",
+  "emails": [
+   "talent@agenziastelle.it"
+  ],
+  "emailSource": "contact_button",
+  "emailSources": [
+   "contact_button"
+  ],
+  "igPublicEmail": "talent@agenziastelle.it",
+  "thirdPartyEmails": [],
+  "phones": [],
+  "whatsapp": null,
+  "bioLinks": [],
+  "isPrivate": false
+ },
+ {
+  "username": "creator_04",
+  "displayName": "Nome creator_03",
+  "accountType": "business",
+  "isBusiness": true,
+  "followersCount": 32895,
+  "country": "Italy",
+  "email": null,
+  "emails": [],
+  "emailSource": null,
+  "emailSources": [],
+  "igPublicEmail": null,
+  "thirdPartyEmails": [],
+  "phones": [],
+  "whatsapp": null,
+  "bioLinks": [],
+  "isPrivate": false
+ }
+]

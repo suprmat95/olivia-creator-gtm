@@ -8,7 +8,7 @@ from typer.testing import CliRunner
 
 from gtm import config, db
 from gtm.cli import app
-from gtm.enrich import bio_crawler, enrich, posts, profile
+from gtm.enrich import bio_crawler, contacts, enrich, posts, profile
 
 FIXTURES = Path(__file__).parent / "fixtures"
 PROFILES = json.loads((FIXTURES / "profile.json").read_text())  # creator_01, _04, 1 non trovato
@@ -214,7 +214,7 @@ def test_stage_dry_run_estimates_and_writes_nothing(conn, tmp_path):
     out = enrich(conn, CFG, run_id=None, dry_run=True, http=http_serving({}), client=client,
                  raw_dir=tmp_path)  # fmt: skip
     assert client.calls == [] and creator(conn, "creator_01")["link_page"] is None
-    assert out.apify_cost_usd == pytest.approx(24 * 0.0023)
+    assert out.apify_cost_usd == pytest.approx(24 * 0.0023 + 0.007)  # post + contatti
     assert "link in bio da leggere: 1 (gratis)" in out.plan
 
 
@@ -273,3 +273,43 @@ def test_failed_actor_keeps_the_403_and_reports_it(conn, tmp_path):
     page = json.loads(creator(conn, "creator_01")["link_page"])
     assert "403" in page["error"]
     assert "link in bio non letto dall'actor: https://linktr.ee/creator_01" in out.errors
+
+
+# --- email del pulsante contatti (actor `contacts`) ---
+
+CONTACT_ITEMS = json.loads((FIXTURES / "contacts.json").read_text())  # dal dump reale di M2
+
+
+def test_contacts_parse_marks_the_contact_button():
+    button, found = contacts.parse(CONTACT_ITEMS[0])
+    assert button == "creator01.collab@gmail.com"
+    assert found == {
+        "emails": [{"email": "creator01.collab@gmail.com", "source": "contact_button"}]
+    }
+    assert contacts.parse({"username": "x", "igPublicEmail": "A@B.it", "emails": [],
+                           "emailSources": []}) == ("a@b.it", {"emails": [  # fmt: skip
+        {"email": "a@b.it", "source": "contact_button"}]})  # fmt: skip
+
+
+def test_stage_saves_contacts_once(conn, tmp_path):
+    for handle in ("creator_01", "creator_04"):
+        prefiltered(conn, handle)
+
+    def contacts_actor(actor, run_input):  # come l'actor vero: solo i profili richiesti
+        if "email-phone" not in actor:
+            return POSTS
+        return [i for i in CONTACT_ITEMS if i["username"] in run_input["usernames"]]
+
+    client = FakeClient(responder=contacts_actor)
+    enrich(conn, CFG, run_id=None, http=http_serving({}), client=client, raw_dir=tmp_path)
+
+    calls = [kw for actor, kw in client.calls if "email-phone" in actor]
+    assert [sorted(kw["run_input"]["usernames"]) for kw in calls] == [["creator_01", "creator_04"]]
+    assert calls[0]["run_input"]["includeThirdPartyContacts"] is False  # niente email dei brand
+    assert creator(conn, "creator_01")["business_email"] == "creator01.collab@gmail.com"
+    assert json.loads(creator(conn, "creator_04")["contacts"]) == {"emails": []}
+
+    again = FakeClient(responder=lambda actor, run_input: CONTACT_ITEMS)
+    enrich(conn, CFG, run_id=None, handles=["creator_01"], http=http_serving({}), client=again,
+           raw_dir=tmp_path)  # fmt: skip
+    assert not [a for a, _ in again.calls if "email-phone" in a]

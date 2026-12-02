@@ -1,4 +1,6 @@
-"""Stage `enrich`: prefiltered → enriched (spec §6). Ultimi post + pagina del link in bio.
+"""Stage `enrich`: prefiltered → enriched (spec §6).
+
+Ultimi post, pagina del link in bio, email del pulsante contatti (actor `contacts`).
 
 Con `handles` è un controllo a mano: scarica anche il profilo e non cambia lo status.
 """
@@ -8,7 +10,7 @@ import sqlite3
 
 from gtm import db
 from gtm.config import Config
-from gtm.enrich import bio_crawler, posts, profile
+from gtm.enrich import bio_crawler, contacts, posts, profile
 from gtm.lang import language
 
 
@@ -57,6 +59,11 @@ def enrich(
     out.errors += q.errors
     out.plan += q.plan
 
+    c = contacts.fetch(conn, actors, todo, dry_run=dry_run, client=client, raw_dir=raw_dir)
+    out.apify_cost_usd += c.apify_cost_usd
+    out.errors += c.errors
+    out.plan += c.plan
+
     pending = [
         r
         for h in todo
@@ -95,7 +102,7 @@ def enrich(
         ready = conn.execute(
             "SELECT id FROM creators c WHERE handle = ? "
             "AND EXISTS (SELECT 1 FROM posts p WHERE p.creator_id = c.id) "
-            "AND (external_url IS NULL OR link_page IS NOT NULL)",
+            "AND (external_url IS NULL OR link_page IS NOT NULL) AND contacts IS NOT NULL",
             (h,),
         ).fetchone()
         if ready and db.advance(conn, ready["id"], "prefiltered", "enriched"):

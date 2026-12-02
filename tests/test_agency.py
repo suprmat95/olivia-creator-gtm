@@ -242,3 +242,51 @@ def test_missing_llm_key_leaves_domain_undecided(conn, tmp_path, monkeypatch):
                       client=FakeClient([]), raw_dir=tmp_path)  # fmt: skip
     assert status(conn, "carla")[0] == "agency_checked"  # nessuna esclusione senza verifica
     assert any("LLM non disponibile" in e for e in out.errors)
+
+
+# --- email del pulsante contatti e ricontrollo ---
+
+
+def with_contacts(conn, handle, email, source="contact_button"):
+    conn.execute(
+        "UPDATE creators SET business_email = ?, contacts = ? WHERE handle = ?",
+        (email, json.dumps({"emails": [{"email": email, "source": source}]}), handle),
+    )
+    conn.commit()
+
+
+def test_contact_button_personal_email_is_independent(conn, tmp_path):
+    enriched(conn, "pia", bio="Ricette fit, scrivimi in DM")
+    with_contacts(conn, "pia", "pia.fit@gmail.com")
+    run(conn, tmp_path)
+    r = conn.execute("SELECT agency_evidence FROM creators WHERE handle = 'pia'").fetchone()
+    assert status(conn, "pia") == ("agency_checked", "independent", "personal_email")
+    assert "pulsante contatti" in json.loads(r[0])["text"]
+
+
+def test_contact_button_on_agency_domain_excludes(conn, tmp_path):
+    enriched(conn, "rita", bio="Ricette fit")
+    with_contacts(conn, "rita", "talent@agenziastelle.it")
+    run(conn, tmp_path)
+    assert status(conn, "rita") == ("excluded", "represented", "email_domain")
+
+
+def test_recheck_reassesses_already_checked_creators(conn, tmp_path):
+    enriched(conn, "sara", bio="Ricette fit")
+    run(conn, tmp_path)
+    assert status(conn, "sara") == ("agency_checked", "unknown", "none")
+
+    with_contacts(conn, "sara", "talent@agenziastelle.it")  # arriva l'email del pulsante
+    out, _ = run(conn, tmp_path)
+    assert out.n_in == 0  # senza --recheck chi è già controllato non si tocca
+    run(conn, tmp_path, recheck=True)
+    assert status(conn, "sara") == ("excluded", "represented", "email_domain")
+
+
+def test_recheck_dry_run_writes_nothing(conn, tmp_path):
+    enriched(conn, "sara", bio="Ricette fit")
+    run(conn, tmp_path)
+    with_contacts(conn, "sara", "sara@gmail.com")
+    out, _ = run(conn, tmp_path, recheck=True, dry_run=True)
+    assert status(conn, "sara") == ("agency_checked", "unknown", "none")
+    assert "con i dati in cache: independent (personal_email) 1" in out.plan

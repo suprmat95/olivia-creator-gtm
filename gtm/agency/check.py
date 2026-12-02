@@ -18,6 +18,7 @@ from openai import OpenAIError
 from gtm import apify, db, web
 from gtm.agency import bio_rules, domains, linkinbio, roster
 from gtm.config import Config
+from gtm.enrich import contacts
 
 
 def classify_accounts(conn, cfg: Config, handles: list[str], *, dry_run, client, raw_dir):
@@ -84,6 +85,12 @@ def assess(conn, c: sqlite3.Row, cfg: Config, domain_verdict) -> tuple[str, str,
     generic = {g.lower() for g in a.generic_domains}
     found = [(e, "bio") for e in bio_rules.emails(c["bio"])]
     found += [(e, "link in bio") for e in page.get("emails", [])]
+    extra = json.loads(c["contacts"]) if c["contacts"] else {}
+    found += [(e["email"], contacts.label(e["source"])) for e in extra.get("emails", [])]
+    first_seen = {}  # stessa email da più fonti: vale la prima (bio, poi link in bio, poi actor)
+    for email, where in found:
+        first_seen.setdefault(email, where)
+    found = list(first_seen.items())
     independent = None
     for email, where in found:
         dom = bio_rules.domain(email)
@@ -134,10 +141,22 @@ def check(
     llm=None,
     client=None,
     raw_dir=None,
+    recheck: bool = False,
 ) -> db.Outcome:
+    """`recheck`: rimette in coda anche i creator già controllati (es. dopo email nuove)."""
+    statuses = ("enriched", "agency_checked") if recheck else ("enriched",)
     rows = conn.execute(
-        "SELECT * FROM creators WHERE status = 'enriched' ORDER BY id LIMIT ?", (limit or -1,)
+        f"SELECT * FROM creators WHERE status IN ({','.join('?' * len(statuses))}) "
+        "ORDER BY id LIMIT ?",
+        (*statuses, limit or -1),
     ).fetchall()
+    if recheck and not dry_run:
+        for c in rows:
+            db.advance(conn, c["id"], "agency_checked", "enriched")
+        conn.commit()
+        rows = [
+            conn.execute("SELECT * FROM creators WHERE id = ?", (c["id"],)).fetchone() for c in rows
+        ]
     out = db.Outcome(n_in=len(rows))
 
     mentioned = sorted({m for c in rows for m in bio_rules.mentions(c["bio"], c["handle"])})
