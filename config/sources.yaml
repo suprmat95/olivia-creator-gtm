@@ -8,6 +8,12 @@ hashtags:
   - colazionefit
   - dietaflessibile
   - nutrizione
+  # Personal trainer creator (2026-12-09): hashtag usati da coach italiani come @lorenzofre__.
+  - fitnessitalia
+  - perderegrasso
+  - personaltraineritalia
+  - ricomposizionecorporea
+  - allenamentoacasa
 
 # Handle Instagram dei brand: si interrogano i post che li taggano/menzionano.
 # Verificato in M1: esistono solo gli account globali (nessun yazio_it / myfitnesspal_it)
